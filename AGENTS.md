@@ -14451,3 +14451,29 @@ cotizado $15,622.57).
 - Pruebas: `lib/admin/__tests__/quote-version-cambios.test.ts` (fotos REALES
   de la #587 v2 y v3: 8 cambios y 5 líneas de dinero) y
   `quotes/__tests__/quote-versions-timeline.test.tsx`. No se vio en Chrome.
+
+## Conciliación: «Importar» se bloquea desde el primer clic (3-dic-2026, API 0.0.158, invariante 152 del API)
+
+- Reporte de la oficina: «los movimientos en el estado de cuenta se están
+  repitiendo… casi nos da un infarto con 31K». El 25-nov-2026 el mismo
+  archivo de GASTOS GNRAL entró dos veces con 1.4 s de diferencia y sus 24
+  movimientos nuevos quedaron repetidos; el 1-dic pasó otra vez (1.9 s) sin
+  duplicar por suerte.
+- **Causa en el panel**: `importing` era `job PROCESANDO`, y el job solo
+  existe cuando el servidor contesta. Mientras el archivo sube (1 a 2 s, va en
+  base64) los botones seguían vivos y un segundo clic mandaba otra
+  importación.
+- **Arreglo** (`conciliacion/import-dialog.tsx`): estado `enviando` + ref
+  `enviandoRef` desde el primer clic; `importing = enviando || job
+  PROCESANDO`; `onImport` sale si ya hay un envío. Al contestar el servidor el
+  envío se suelta (con error se puede reintentar; con job sigue bloqueado por
+  el job). El ref es necesario: el estado tarda un render y dos clics en el
+  mismo instante pasarían los dos.
+- **El candado de fondo es del API**: una importación a la vez por cuenta
+  (dos pestañas, dos personas o un reintento tampoco duplican). La segunda
+  espera y sale como «N duplicados». El panel no cambia su contrato.
+- **Regla de la oficina**: un movimiento repetido se resuelve con «Omitir →
+  Duplicado en el estado de cuenta», nunca capturando un gasto para él.
+- Prueba: `conciliacion/__tests__/import-doble-clic.test.ts` (regex sobre el
+  fuente: guarda antes de la llamada, una sola llamada, se suelta al
+  contestar). No se probó en Chrome.

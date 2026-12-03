@@ -91,7 +91,15 @@ export function ImportDialog({ open, onOpenChange, cuentas }: ImportDialogProps)
   // navegador se cierra a medias, la importación termina igual en el backend.
   const [job, setJob] = useState<ImportJobStatus | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const importing = job != null && job.estado === "PROCESANDO";
+  // ENVIANDO (3-dic-2026): desde el PRIMER clic y hasta que el servidor
+  // contesta con el job. Antes el botón solo se bloqueaba al llegar esa
+  // respuesta, y mientras el archivo subía (1 a 2 s) un segundo clic mandaba
+  // OTRA importación del mismo estado de cuenta: el 25-nov-2026 entraron así
+  // 24 movimientos repetidos. El ref corta el doble clic en el mismo instante
+  // (el estado tarda un render); el estado bloquea los botones.
+  const [enviando, setEnviando] = useState(false);
+  const enviandoRef = useRef(false);
+  const importing = enviando || (job != null && job.estado === "PROCESANDO");
   // Mapeo MANUAL de columnas Paywise (respaldo cuando la detección por
   // encabezados no reconoce el archivo): se ofrece si el archivo es tabular
   // (trae `columnas`) y NO se leyó como Paywise.
@@ -266,6 +274,10 @@ export function ImportDialog({ open, onOpenChange, cuentas }: ImportDialogProps)
       toast.error("No hay movimientos con fecha para importar");
       return;
     }
+    // Un doble clic NO manda dos importaciones.
+    if (enviandoRef.current || importing) return;
+    enviandoRef.current = true;
+    setEnviando(true);
     void (async () => {
       // La action captura errores del API, pero un fallo de transporte (red,
       // body sobre el límite) rechazaría la promesa sin aviso al usuario.
@@ -281,6 +293,10 @@ export function ImportDialog({ open, onOpenChange, cuentas }: ImportDialogProps)
         data: undefined,
         error: err instanceof Error ? err.message : "No se pudo enviar la importación",
       }));
+      // Ya contestó el servidor: con job, `importing` sigue por el job; con
+      // error, los botones vuelven para poder reintentar.
+      enviandoRef.current = false;
+      setEnviando(false);
       if (!res.ok || !res.data) {
         toast.error(res.error ?? "Error al importar");
         return;
