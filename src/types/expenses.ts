@@ -22,6 +22,41 @@ export interface GastoInventarioResultado {
   avisos: string[];
 }
 
+/**
+ * Un gasto PARECIDO a uno marcado «¿Duplicado?» (3-dic-2026, API 0.0.157):
+ * la ficha que arma el API con la MISMA regla que lo marcó al capturar. El
+ * panel solo la pinta (`@/lib/admin/gasto-parecidos`): no decide parecidos.
+ */
+export interface GastoParecido {
+  id: string;
+  fecha_gasto: string | null;
+  monto: number;
+  moneda: string | null;
+  categoria: string | null;
+  medio_pago: string | null;
+  tarjeta_terminacion: string | null;
+  proveedor: string | null;
+  lugar: string | null;
+  /** Primera línea de las notas. */
+  nota: string | null;
+  matricula: string | null;
+  vuelo_id: string | null;
+  vuelo_folio: number | null;
+  capturado_por: string | null;
+  capturado_en: string | null;
+  origen: string | null;
+  conciliado: boolean;
+  /** El parecido también está marcado como posible duplicado. */
+  duplicado_sospechado: boolean;
+  estatus_comprobante: string | null;
+  /** Ruta de la foto (la página la firma junto con las de la lista). */
+  foto_url: string | null;
+  folio_ticket: string | null;
+  motivo: "MISMO_PROVEEDOR" | "MISMA_CATEGORIA" | string;
+  /** Días respecto al gasto marcado (−2 = dos días antes). */
+  dias: number;
+}
+
 export interface Gasto {
   id: string;
   vuelo_id: string | null;
@@ -127,6 +162,13 @@ export interface Gasto {
   monto_vinculado?: string | number | null;
   faltante?: string | number | null;
   duplicado_sospechado: boolean;
+  /** ADITIVOS (3-dic-2026, API 0.0.157, invariante 151 del API): con cuáles
+   *  gastos se parece HOY un «¿Duplicado?» (hasta 5) y cuántos son en total.
+   *  Solo en filas marcadas. AUSENTE = API previo o no se pudo leer ⇒ el panel
+   *  no afirma nada; `[]` = ya no hay otro igual. Leerlos SIEMPRE vía
+   *  `@/lib/admin/gasto-parecidos`. */
+  parecidos?: GastoParecido[] | null;
+  parecidos_total?: number | null;
   /** Prellenado con IA desde la app (flujo admin): pendiente del visto bueno. */
   requiere_visto_bueno?: boolean;
   visto_bueno_at?: string | null;

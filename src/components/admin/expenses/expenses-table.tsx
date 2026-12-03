@@ -24,6 +24,7 @@ import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
 import { ComprobantePreview } from "@/components/admin/comprobante-preview";
 import { hojasDe } from "@/lib/admin/comprobante-hojas";
 import { HojasComprobanteBoton } from "@/components/admin/expenses/hojas-comprobante-boton";
+import { ParecidosDeGasto } from "@/components/admin/expenses/parecidos-de-gasto";
 import { etiquetaComprobante } from "@/lib/admin/comprobante-badge";
 import { ExpenseActions } from "@/components/admin/expenses/expense-actions";
 import {
@@ -414,6 +415,10 @@ export function ExpensesTable({
                   {comp.texto}
                 </p>
               )}
+              {/* «¿Duplicado?»: con cuáles gastos lo relaciona el sistema, para
+                  compararlos aquí mismo (3-dic-2026, API 0.0.157). Sin la
+                  llave del API no se pinta nada. */}
+              <ParecidosDeGasto gasto={g} fotoUrls={fotoUrls} />
               {/* Teléfono (<768 px): lo de las columnas de la derecha, en texto. */}
               <p className="mt-0.5 text-[11px] text-muted-foreground md:hidden">
                 {lineaEstadoMovilGasto(g)}

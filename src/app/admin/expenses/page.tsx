@@ -40,6 +40,7 @@ import {
   leerFocoPreCierre,
 } from "@/lib/admin/pre-cierre-resolver";
 import { hrefQuitarGastoEnfocado, leerGastoEnfocado } from "@/lib/admin/gasto-enfocado";
+import { rutasFotoDeParecidos } from "@/lib/admin/gasto-parecidos";
 import { Degradaciones, principal } from "@/lib/api/degradar";
 import { AvisoDegradado } from "@/components/admin/aviso-degradado";
 import { avionCatalogoGasto } from "@/lib/admin/combustibles";
@@ -334,7 +335,14 @@ export default async function ExpensesPage({
   // Firma las fotos de los comprobantes (bucket privado). Si la firma falla
   // se DICE (aviso discreto y «Sin vista previa» en la fila), en vez de
   // dejar celdas vacías que parecen «sin comprobante».
-  const fotoPaths = gastos.map((g) => g.foto_url).filter((p): p is string => !!p);
+  // También las de los gastos PARECIDOS a cada «¿Duplicado?» (3-dic-2026): la
+  // oficina compara los dos comprobantes en la misma fila. Sin repetir rutas.
+  const fotoPaths = [
+    ...new Set([
+      ...gastos.map((g) => g.foto_url).filter((p): p is string => !!p),
+      ...rutasFotoDeParecidos(gastos),
+    ]),
+  ];
   const fotoUrls = fotoPaths.length
     ? await degradado.opcional(
         ETIQUETA_FOTOS_COMPROBANTES,

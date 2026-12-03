@@ -14377,3 +14377,41 @@ cotizado $15,622.57).
 - Pruebas: `lib/admin/__tests__/conciliacion-factura-concepto.test.ts` («con
   una búsqueda activa NO afirma…») y el cableado en
   `conciliacion/__tests__/factura-concepto.test.tsx`.
+
+## Gastos: un «¿Duplicado?» dice con cuál gasto se parece (3-dic-2026, API 0.0.157, invariante 151 del API)
+
+- Pedido de la oficina resolviendo el pre-cierre: «¿hay manera de que nos
+  salga con cuál gasto lo está relacionando? Así es más fácil compararlos y,
+  si sí está duplicado, ver cuál es el correcto». La marca era solo un chip:
+  no decía con quién chocó, y su pareja ni siquiera sale marcada.
+- **La regla es del API**: cada fila marcada trae `parecidos` (hasta 5
+  fichas `GastoParecido`) y `parecidos_total` (`types/expenses.ts`). El panel
+  NO decide quién se parece a quién ni busca en la lista que tiene cargada
+  (con filtros o en la pestaña «Duplicados» la pareja puede no estar).
+- **Fuente única de los textos** `lib/admin/gasto-parecidos.ts` (PURO):
+  `vistaParecidos(g)` ⇒ título («Se parece a este gasto:» · «Se parece a
+  estos 3 gastos:» · «Se parece a 12 gastos (se muestran los 5 más
+  cercanos):») y, por parecido, `principal` (fecha · categoría · monto ·
+  forma de pago, con `fmtMonto` como la fila), `concepto` (proveedor · lugar ·
+  nota · folio, sin repetir), `detalle` (matrícula · vuelo · «Capturó X (app)
+  el dd/mm/aaaa hh:mm»), `porQue` («Mismo proveedor y mismo monto, 2 días
+  antes») y `marcas` («Conciliado con el banco», «También está marcado
+  ¿Duplicado?», «Sin comprobante»). `parecidos: []` ⇒ `TEXTO_SIN_PARECIDOS`
+  («Ya no hay otro gasto igual… márcalo con «No es duplicado»»). Llave
+  AUSENTE (API previo o lectura fallida) ⇒ `null`: no se pinta nada.
+- **Dónde se ve**: `components/admin/expenses/parecidos-de-gasto.tsx`, bajo
+  el concepto de la fila en `expenses-table.tsx` (también en la vista
+  enfocada del pre-cierre y en la pestaña «Duplicados»). Dos a la vista
+  (`PARECIDOS_A_LA_VISTA`) y el resto en un `<details>` «Ver los otros N
+  gastos parecidos». Cada uno con la miniatura de su comprobante (si llegó
+  firmada) y el enlace «Abrir este gasto en otra pestaña»
+  (`hrefGastoEnfocado`: Gastos filtrado a su día con ese gasto arriba). Sin
+  manejadores de eventos: también se puede pintar desde un Server Component.
+- **Fotos**: la página (`app/admin/expenses/page.tsx`) firma, junto con las
+  de la lista, las de los parecidos (`rutasFotoDeParecidos`), sin repetir.
+- El panel no borra ni desmarca nada por su cuenta: decidir cuál es el
+  correcto sigue siendo de la persona (menú ⋯: «No es duplicado» o borrar).
+- Pruebas: `components/admin/expenses/__tests__/parecidos-de-gasto.test.tsx`
+  (textos, plegado, foto solo firmada, API previo y cableado). Visto en
+  Chrome (oscuro, claro y teléfono) con datos simulados, no contra prod.
+- Orden de deploy: API antes que panel (con el API previo no se pinta nada).
