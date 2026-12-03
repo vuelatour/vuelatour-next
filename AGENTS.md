@@ -14415,3 +14415,39 @@ cotizado $15,622.57).
   (textos, plegado, foto solo firmada, API previo y cableado). Visto en
   Chrome (oscuro, claro y teléfono) con datos simulados, no contra prod.
 - Orden de deploy: API antes que panel (con el API previo no se pinta nada).
+
+## Historial de versiones: todos los cambios de cada versión (3-dic-2026, solo panel)
+
+- Pedido de la oficina con la cotización #587: el motivo de la v3 decía «[Avión
+  … · Cobrable pactado 5→5.7 hr · Tramo 1 … · Tramo 1 NM 284.5→70 · +13 más]
+  Corrección» — «en los historiales de las modificaciones de las cotizaciones,
+  ¿cómo los veo completos?». El motivo guarda solo los primeros 4 cambios
+  (`textoResumenCambios(cambios, 4)` + tope de 500 del DTO) y cuenta el resto.
+  En prod: 114 versiones de 101 cotizaciones con el motivo recortado.
+- **Nada se perdió**: `GET /v1/quotes/:id/versions` manda cada versión con su
+  `calculo_snapshot` completo (las 757 versiones de prod lo traen, con
+  `ruta.escalas` y `totales`). El historial compara cada versión contra la
+  INMEDIATA anterior. Sin cambio de API ni de base; sirve para lo ya guardado.
+- **Fuente única** `lib/admin/quote-version-cambios.ts` (PURO):
+  `cambiosEntreVersiones(anterior, actual)` ⇒ `{cambios, dinero}`.
+  `cambios` = lo que la oficina movió, en el orden en que se lee una
+  cotización: avión cotizado (por id), tipo de tarifa, tarifa por hora
+  (`moneyTarifa`, 6 decimales), horas cobrables («(pactadas)»), sobrevuelo,
+  cada tramo («Tramo 1: antes PVR → QRO · 284.5 NM · 2 pax; ahora PVR → CHM ·
+  70 NM · ferry», «(nuevo)», «(se quitó)», y su salida), pasajeros, extras
+  (nuevo / eliminado / cambió, en su moneda), descuento o redondeo, IVA %,
+  método previsto, T.C. (`fmtTc`), comisión del vendedor y pase de abordar.
+  `dinero` = cómo quedó: servicio aéreo, TUAS, extras, pernocta, IVA (importe),
+  total y total en pesos. **Ningún importe se recalcula**: cada número se LEE
+  de la foto de esa versión. Sin foto en alguna de las dos ⇒ `null` (no se
+  inventa); dos listas vacías ⇒ «Sin cambios en precio ni itinerario…».
+- **Dónde se ve**: `quotes/quote-versions-timeline.tsx`, bajo el motivo de
+  cada versión (la v1 no tiene con quién compararse): `<details>` «Ver todos
+  los cambios de la v2 a la v3 (8)» con la lista, «Cómo quedó el dinero:» y la
+  nota de que se compara lo guardado en cada versión. El motivo NO cambia.
+- Es una comparación de FOTOS guardadas, no del formulario: puede listar un
+  dato que el motivo no mencionó (y al revés, el motivo puede citar algo que
+  no cambió el cálculo, como una nota).
+- Pruebas: `lib/admin/__tests__/quote-version-cambios.test.ts` (fotos REALES
+  de la #587 v2 y v3: 8 cambios y 5 líneas de dinero) y
+  `quotes/__tests__/quote-versions-timeline.test.tsx`. No se vio en Chrome.

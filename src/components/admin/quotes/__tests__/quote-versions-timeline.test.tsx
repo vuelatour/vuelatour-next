@@ -87,3 +87,53 @@ describe("QuoteVersionsTimeline — autor de cada versión", () => {
     expect(viejo).not.toContain("uuuuuuuu-0000-4000-8000-0000000000it");
   });
 });
+
+/**
+ * TODOS los cambios de cada versión (3-dic-2026). Pedido de la oficina con la
+ * cotización #587: el motivo decía «… · +13 más] Corrección» — «¿cómo los veo
+ * completos?». Cada versión guarda su cálculo completo y el historial las
+ * compara (`lib/admin/quote-version-cambios`, con su prueba del caso real).
+ */
+describe("QuoteVersionsTimeline — todos los cambios de cada versión", () => {
+  const foto = (cobrable: number, total: number, modelo = "Seneca V") =>
+    ({
+      aeronave: { id: "a1", matricula: "N990GG", modelo },
+      ruta: { escalas: [{ origen_iata: "PVR", destino_iata: "CHM", millas_nauticas: 70, pasajeros: 3 }] },
+      tarifa: { tipo: "BROKER", usd_por_hora: 950 },
+      tiempos: { cobrable_hr: cobrable, cobrable_proviene_de_override: true },
+      iva: { porcentaje: 0 },
+      meta: {},
+      totales: { subtotal_vuelo_usd: cobrable * 950, total_usd: total },
+    }) as unknown as CotizacionVersion["calculo_snapshot"];
+
+  it("bajo el motivo, un desplegable con la lista completa y el dinero; la v1 no tiene con quién compararse", () => {
+    const out = html([
+      version(2, {
+        motivo: "[Cobrable pactado 5.7→5.3 hr · +13 más] Corrección",
+        calculo_snapshot: foto(5.3, 5035),
+      }),
+      version(1, { calculo_snapshot: foto(5.7, 5415) }),
+    ]);
+    expect(out.match(/<details/g)).toHaveLength(1);
+    expect(out).toContain('data-cambios-version="2"');
+    expect(out).toContain("Ver todos los cambios de la v1 a la v2 (1)");
+    expect(out).toContain("Horas cobrables: 5.7 hr → 5.3 hr (pactadas)");
+    expect(out).toContain("Cómo quedó el dinero:");
+    expect(out).toContain("Servicio aéreo: $5,415 → $5,035");
+    expect(out).toContain("Total: $5,415 → $5,035");
+    // El motivo se queda tal cual, arriba del desplegable.
+    expect(out.indexOf("+13 más] Corrección")).toBeLessThan(out.indexOf("<details"));
+  });
+
+  it("si nada de lo cotizado cambió lo dice en una línea, sin desplegable", () => {
+    const out = html([version(2, { calculo_snapshot: foto(5, 4750) }), version(1, { calculo_snapshot: foto(5, 4750) })]);
+    expect(out).not.toContain("<details");
+    expect(out).toContain("Sin cambios en precio ni itinerario respecto a la versión anterior");
+  });
+
+  it("versiones sin su cálculo guardado: el historial queda como siempre", () => {
+    const out = html([version(2), version(1)]);
+    expect(out).not.toContain("data-cambios-version");
+    expect(out).not.toContain("<details");
+  });
+});
