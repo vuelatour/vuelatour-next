@@ -195,7 +195,10 @@ export interface AvisoFacturaCandidatos {
   coincidentes: string | null;
   /** «Con la factura 7360 hay otro gasto que no sale aquí:» (null sin `otros_gastos`). */
   otrosTitulo: string | null;
-  /** Ninguno la tiene capturada y no hay otros: cómo capturarla (null si no aplica). */
+  /**
+   * Ninguno la tiene capturada y no hay otros: cómo capturarla (null si no
+   * aplica). Con una búsqueda activa solo habla de los gastos que salen.
+   */
   sinCaptura: string | null;
 }
 
@@ -205,10 +208,18 @@ export interface AvisoFacturaCandidatos {
  * con esa factura que no salen como candidatos (ya conciliados, en efectivo…)
  * y, si nadie la tiene capturada, cómo capturarla. Con `otros_gastos` null
  * (no se pudo leer) no se afirma nada de los demás.
+ *
+ * `conBusqueda` (3-dic-2026): la lista que se recibe es la FILTRADA por lo
+ * que el operador tecleó, así que «ningún gasto la tiene capturada» solo se
+ * puede afirmar SIN búsqueda. Con una búsqueda activa se dice lo que sí se
+ * sabe (ninguno de los que salen la tiene) y cómo ver los demás. Caso real:
+ * la oficina buscó «7407», la lista salió vacía y el cuadro afirmaba que
+ * ningún gasto tenía la factura 7407 cuando dos la traían en sus notas.
  */
 export function avisoFacturaEnCandidatos(
   fc: FacturaConceptoCandidatos,
   candidatos: readonly Pick<GastoCandidato, "coincide_factura">[] | null | undefined,
+  opts: { conBusqueda?: boolean } = {},
 ): AvisoFacturaCandidatos {
   const nums = numerosDe(fc);
   const pal = palabraDe(fc);
@@ -229,11 +240,14 @@ export function avisoFacturaEnCandidatos(
     otros && totalOtros > 0
       ? `Con ${conLa} hay ${totalOtros === 1 ? "otro gasto que no sale aquí" : `${totalOtros} gastos que no salen aquí`}:`
       : null;
+  const capturada = nums.length > 1 ? "capturadas" : "capturada";
   const sinCaptura =
     n === 0 && otros !== null && totalOtros === 0
-      ? `Ningún gasto tiene ${nums.length > 1 ? "capturadas" : "capturada"} ${laFactura(fc)}. Escribe el número en el «Folio» del gasto (o «fact ${
-          nums[0] ?? "NNNN"
-        }» en la primera línea de sus notas si la ${pal} ampara varios gastos) para que el cruce funcione.`
+      ? opts.conBusqueda === true
+        ? `Ninguno de los gastos de esta búsqueda tiene ${capturada} ${laFactura(fc)}. Borra la búsqueda para ver todos los candidatos.`
+        : `Ningún gasto tiene ${capturada} ${laFactura(fc)}. Escribe el número en el «Folio» del gasto (o «fact ${
+            nums[0] ?? "NNNN"
+          }» en la primera línea de sus notas si la ${pal} ampara varios gastos) para que el cruce funcione.`
       : null;
   return {
     encabezado: `El banco dice: ${fc.texto}${fc.pista ? ` (${fc.pista})` : ""}`,

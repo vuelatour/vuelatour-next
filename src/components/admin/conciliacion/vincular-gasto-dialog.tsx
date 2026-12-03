@@ -659,7 +659,11 @@ function SelectorGastos({
   // cuántos candidatos la tienen (★) y los gastos con esa factura que NO
   // salen aquí. Es una SEÑAL: nada se marca solo por la factura.
   const facturaConcepto = data?.factura_concepto ?? null;
-  const avisoFactura = facturaConcepto ? avisoFacturaEnCandidatos(facturaConcepto, resultados) : null;
+  // `resultados` es la lista YA filtrada por la búsqueda: con una activa el
+  // cuadro no puede afirmar «ningún gasto la tiene capturada» (3-dic-2026).
+  const avisoFactura = facturaConcepto
+    ? avisoFacturaEnCandidatos(facturaConcepto, resultados, { conBusqueda: busqueda.trim() !== "" })
+    : null;
   const textoFactura = facturaConcepto?.texto ?? facturaCargo;
   // En una cuenta en pesos el API también ofrece las compras en dólares
   // (con su T.C. contra el oficial del día del cargo).

@@ -175,7 +175,10 @@ describe("cableado de «Vincular gasto» (regex sobre el fuente)", () => {
 
   it("el cuadro de la factura reutiliza VacioCandidatos + textoExcluidosCandidatos con otros_gastos", () => {
     expect(src).toContain("data-factura-concepto");
-    expect(src).toContain("avisoFacturaEnCandidatos(facturaConcepto, resultados)");
+    // Con una búsqueda activa la lista es la filtrada: el cuadro lo sabe.
+    expect(src).toContain(
+      'avisoFacturaEnCandidatos(facturaConcepto, resultados, { conBusqueda: busqueda.trim() !== "" })',
+    );
     expect(src).toMatch(/<VacioCandidatos[\s\S]{0,80}texto=\{null\}[\s\S]{0,80}textoExcluidosCandidatos\(facturaConcepto\.otros_gastos/);
   });
 

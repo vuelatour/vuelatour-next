@@ -14350,3 +14350,30 @@ cotizado $15,622.57).
   «vueloDelAltaParaPagoOperador») y `expenses/__tests__/pago-operador-ui.test.tsx`
   (cableado ficha → card → alta). Probado en Chrome contra un API simulado: la
   casilla sale marcada y el POST lleva `es_pago_operador_externo: true`.
+
+## Conciliación: el número de factura también se busca en las notas del gasto (3-dic-2026, API 0.0.154, invariante 149 del API)
+
+- Reporte de la oficina con dos capturas de «Vincular gasto»: «Aún no puedo
+  conciliar con número de factura, no los encuentra el motor de búsqueda…
+  solo los encuentra si pongo el monto». El cargo decía «fact vip 7407» y sus
+  dos gastos traían la factura en las NOTAS («Factura Al-7407», «Factura Al -
+  7407»). Al teclear «7407» el API lo buscaba como monto y como folio
+  capturado, nunca en las notas.
+- **La búsqueda la resuelve el API** (0.0.154): un entero, o un texto que
+  termina en un número («AI-7407», «Al - 7407», «fact 7407», «vip 7407»),
+  trae también los gastos cuyas notas citan ese número completo. El panel no
+  cambió lo que manda (`busquedaParaApi`) ni parsea nada.
+- **Lo que sí cambió aquí**: `avisoFacturaEnCandidatos(fc, candidatos,
+  { conBusqueda })` (`lib/admin/conciliacion-factura-concepto.ts`). La lista
+  que recibe es la FILTRADA por la búsqueda, así que con una búsqueda activa
+  ya no afirma «Ningún gasto tiene capturada la factura 7407» (era falso: dos
+  la tenían); dice «Ninguno de los gastos de esta búsqueda tiene capturada la
+  factura 7407. Borra la búsqueda para ver todos los candidatos.». Sin
+  búsqueda, el texto de siempre. `vincular-gasto-dialog.tsx` pasa
+  `conBusqueda: busqueda.trim() !== ""` (la búsqueda que ya viajó al API, la
+  misma de `data`).
+- Con un API previo (sin la búsqueda en notas) el cuadro ya dice la verdad;
+  la lista sigue vacía hasta desplegar el API. Orden: API antes que panel.
+- Pruebas: `lib/admin/__tests__/conciliacion-factura-concepto.test.ts` («con
+  una búsqueda activa NO afirma…») y el cableado en
+  `conciliacion/__tests__/factura-concepto.test.tsx`.

@@ -201,6 +201,35 @@ describe("avisoFacturaEnCandidatos: el cuadro de «Vincular gasto»", () => {
     );
   });
 
+  // 3-dic-2026, caso real: la oficina buscó «7407», la lista salió vacía y el
+  // cuadro afirmaba «Ningún gasto tiene capturada la factura 7407» cuando dos
+  // gastos la traían en sus notas. La lista que se recibe es la FILTRADA.
+  it("con una búsqueda activa NO afirma que ningún gasto la tiene: solo habla de los que salen", () => {
+    const f7407 = cand({ numeros: ["7407"], texto: "Factura 7407" });
+    const conBusqueda = avisoFacturaEnCandidatos(f7407, [], { conBusqueda: true });
+    expect(conBusqueda.sinCaptura).toBe(
+      "Ninguno de los gastos de esta búsqueda tiene capturada la factura 7407. Borra la búsqueda para ver todos los candidatos.",
+    );
+    expect(conBusqueda.sinCaptura).not.toContain("Ningún gasto tiene");
+    // Varias facturas: concuerda en plural.
+    expect(
+      avisoFacturaEnCandidatos(cand({ numeros: ["7359", "7360"], texto: "Facturas 7359 · 7360" }), [{}], {
+        conBusqueda: true,
+      }).sinCaptura,
+    ).toMatch(/^Ninguno de los gastos de esta búsqueda tiene capturadas /);
+    // Con la búsqueda y un candidato con ★ no hay nada que avisar.
+    const conEstrella = avisoFacturaEnCandidatos(f7407, [{ coincide_factura: true }], { conBusqueda: true });
+    expect(conEstrella.sinCaptura).toBeNull();
+    expect(conEstrella.coincidentes).toBe("★ 1 gasto tiene esa factura (marcado con ★ en la lista).");
+    // Sin búsqueda (o sin el tercer argumento), el texto de siempre.
+    expect(avisoFacturaEnCandidatos(f7407, [], { conBusqueda: false }).sinCaptura).toMatch(
+      /^Ningún gasto tiene capturada la factura 7407\. Escribe el número/,
+    );
+    expect(avisoFacturaEnCandidatos(f7407, []).sinCaptura).toMatch(/^Ningún gasto tiene capturada la factura 7407\./);
+    // `otros_gastos` null sigue sin afirmar nada, con o sin búsqueda.
+    expect(avisoFacturaEnCandidatos(cand({ otros_gastos: null }), [], { conBusqueda: true }).sinCaptura).toBeNull();
+  });
+
   it("`otros_gastos` null (no se pudo leer): no se afirma nada de los demás", () => {
     const a = avisoFacturaEnCandidatos(cand({ otros_gastos: null }), []);
     expect(a.otrosTitulo).toBeNull();
