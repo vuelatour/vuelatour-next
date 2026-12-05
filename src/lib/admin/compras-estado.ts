@@ -867,10 +867,14 @@ export function avisoTopeGastosDeCompras(mostrados: number, total: number): stri
 // convierte en compra con `POST /v1/compras { gasto_mercancia_id }`.
 // =============================================================================
 
-export const TITULO_REFACCIONES_POR_CONVERTIR = "Refacciones registradas como gasto (por convertir)";
+// 5-dic-2026: la tarjeta también recibe los gastos que la oficina mueve desde
+// Gastos con «Mover a la tienda» (`lib/admin/mover-a-tienda.ts`), que pueden
+// no ser refacciones (bidones, una aspiradora). Por eso el título habla de
+// «gastos de la tienda» y la descripción dice cómo regresar uno a Gastos.
+export const TITULO_REFACCIONES_POR_CONVERTIR = "Gastos de la tienda por convertir en compra";
 export const DESCRIPCION_REFACCIONES_POR_CONVERTIR =
-  "Compras de refacciones que se capturaron en Gastos antes de que la tienda las llevara. Ya no salen en Gastos; conviértelas en compra para recibirlas en bodega y venderlas al avión desde aquí. Sus números no cambian hasta que las conviertas.";
-export const VACIO_REFACCIONES_POR_CONVERTIR = "No hay refacciones sueltas: todas las compras de refacciones ya están como compras.";
+  "Gastos que son de la tienda y todavía no están en una compra: las refacciones que se capturaron en Gastos y los que la oficina mueve desde Gastos con «Mover a la tienda». Ya no salen en Gastos; conviértelos en compra para recibir los artículos en bodega y venderlos al avión desde aquí. Sus números no cambian hasta que los conviertas. Si uno se movió por error, ábrelo con «Ver / editar» y cámbiale la categoría: regresa a Gastos.";
+export const VACIO_REFACCIONES_POR_CONVERTIR = "No hay gastos de la tienda sueltos: todos están ya en una compra.";
 export const BOTON_CONVERTIR_EN_COMPRA = "Convertir en compra";
 export const TITULO_CONVERTIR_EN_COMPRA =
   "Crea la compra con este gasto como factura de mercancía (líneas desde la lectura de la IA, o una sola línea) y abre su detalle para recibirla en bodega.";

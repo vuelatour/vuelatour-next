@@ -33,7 +33,8 @@ import { fmtMontoMoneda } from "@/types/compras";
 import type { Gasto } from "@/types/expenses";
 
 /**
- * «Refacciones registradas como gasto (por convertir)» (6-nov-2026, pedido de
+ * «Gastos de la tienda por convertir en compra» (antes «Refacciones registradas
+ * como gasto (por convertir)»; 6-nov-2026, pedido de
  * Pablo: «sacar de Gastos todo lo que tenga que ver con refacciones; todo se
  * mete por la tienda»). Son los gastos REFACCION sin compra (y que no son
  * salidas de bodega) que se capturaron antes de que la tienda los llevara. Ya

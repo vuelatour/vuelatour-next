@@ -13476,6 +13476,40 @@ reparto, conciliación, reportes): solo cambian de pantalla.
   («Crear compra con esta factura», «Ligar a una compra», «Unir gastos en una
   compra»): quitarlos es decisión del cliente, y sin ellos un gasto de la
   tienda capturado por error como gasto de empresa no tendría cómo pasarse.
+- **«Mover a la tienda» (5-dic-2026, mismo día)**. Respuesta de Diego a la
+  pregunta de arriba: «¿podemos dejar una opción en gastos que sea para mover
+  algún gasto a los gastos de la tienda? y ellos lo hagan manualmente porque
+  ellos saben cuáles mover». Menú ⋯ del gasto, SOLO en la tabla de Gastos
+  (`ExpenseActions conMoverATienda`; el detalle del vuelo, la caja chica y
+  Combustibles no la encienden). FUENTE ÚNICA `lib/admin/mover-a-tienda.ts`
+  (PURO, prueba `__tests__/mover-a-tienda.test.ts`):
+  - **Qué hace**: confirma (regla permanente) y marca el gasto como de la
+    tienda = categoría `REFACCION`, el MISMO marcador de todo el sistema. Es
+    la reclasificación de siempre (`moverGastoATiendaAction` → `PATCH
+    /v1/expenses/:id` con SOLO `{categoria, if_updated_at}`); sin API nuevo ni
+    migración. Sale de Gastos y aparece en Compras de la tienda, tarjeta
+    «Gastos de la tienda por convertir en compra» (antes «Refacciones
+    registradas como gasto (por convertir)»; ancla `#refacciones-por-convertir`
+    sin cambio), donde ya existía «Convertir en compra».
+  - **A quién se ofrece** (`puedeMoverseATienda`): no a lo que ya es de la
+    tienda (REFACCION, con `compra_id`), ni a una salida de bodega (BODEGA),
+    ni a `CATEGORIAS_NO_MOVIBLES_A_TIENDA` — espejo de
+    `CATEGORIAS_NO_LIGABLES` del API (combustible, TUAS, permisos, nómina,
+    servicios, comisiones, personal del dueño…). Roles de oficina
+    (`ROLES_MUEVEN_A_TIENDA`); sin rol conocido no se esconde.
+  - **El dinero se DICE, no se calcula** (`textoDineroAlMover`): sin avión ni
+    vuelo, «sigue contando como gasto de la empresa»; con avión o vuelo, aviso
+    ÁMBAR «cuenta como gasto de ese avión… si no es de ese avión, quítaselo
+    antes». Motivo: REFACCION no es categoría de empresa, así que un «Otros
+    gastos VuelaTour» que traía avión sellado pasaría a contarle a ese avión.
+    Los libros no cambian de regla: es lo que ya hacía reclasificar a mano.
+  - **Regreso**: desde la tarjeta de la tienda, «Ver / editar» y cambiar la
+    categoría (Refacción queda como valor legado y se ofrecen las demás).
+  - Tras mover: toast con «Ver en la tienda». Mes cerrado ⇒ el aviso de
+    siempre (`toastMesCerradoSiAplica`); cualquier otro candado del API
+    (gasto repartido, conflicto de versión) se pinta con su mensaje.
+  - Visto en Chrome con el arnés (menú, diálogo con y sin avión, PATCH exacto,
+    toast). Pendiente si lo piden: mover VARIOS a la vez.
 - **Compras de la tienda**: tarjeta «Refacciones registradas como gasto (por
   convertir)» (`listGastos({categoria: "REFACCION", sin_compras: true})`
   filtrado con `esRefaccionPorConvertir`: fuera las salidas de bodega) y

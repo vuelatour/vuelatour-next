@@ -138,7 +138,7 @@ describe("Gastos deja fuera toda la categoría REFACCION", () => {
   });
 });
 
-describe("Compras de la tienda: «Refacciones registradas como gasto (por convertir)»", () => {
+describe("Compras de la tienda: «Gastos de la tienda por convertir en compra»", () => {
   const base = { categoria: "REFACCION", compra_id: null, medio_pago: "TARJETA_CORP" };
 
   it("convertible = REFACCION sin compra y que no sea salida de bodega", () => {
@@ -159,10 +159,13 @@ describe("Compras de la tienda: «Refacciones registradas como gasto (por conver
   });
 
   it("textos", () => {
-    expect(TITULO_REFACCIONES_POR_CONVERTIR).toBe("Refacciones registradas como gasto (por convertir)");
+    // 5-dic-2026: también recibe lo que la oficina mueve con «Mover a la tienda».
+    expect(TITULO_REFACCIONES_POR_CONVERTIR).toBe("Gastos de la tienda por convertir en compra");
     expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).toMatch(/Ya no salen en Gastos/);
-    expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).toMatch(/Sus números no cambian hasta que las conviertas\./);
-    expect(VACIO_REFACCIONES_POR_CONVERTIR).toMatch(/todas las compras de refacciones ya están como compras/);
+    expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).toMatch(/los que la oficina mueve desde Gastos con «Mover a la tienda»/);
+    expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).toMatch(/Sus números no cambian hasta que los conviertas\./);
+    expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).toMatch(/cámbiale la categoría: regresa a Gastos\./);
+    expect(VACIO_REFACCIONES_POR_CONVERTIR).toBe("No hay gastos de la tienda sueltos: todos están ya en una compra.");
     expect(BOTON_CONVERTIR_EN_COMPRA).toBe("Convertir en compra");
     expect(TEXTO_CONVERTIR_FALLO).toMatch(/El gasto sigue aquí/);
     expect(TOPE_REFACCIONES_POR_CONVERTIR).toBe(100);

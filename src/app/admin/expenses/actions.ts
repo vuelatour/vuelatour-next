@@ -39,6 +39,7 @@ import {
   type ResultadoSubidaFacturas,
 } from "@/lib/admin/facturas-gasto";
 import { cuerpoMarcarPagado, validarMarcarPagado } from "@/lib/admin/gasto-por-pagar";
+import { TEXTO_MOVER_A_TIENDA_FALLO, cuerpoMoverATienda } from "@/lib/admin/mover-a-tienda";
 import {
   cuerpoCuentaRapida,
   erroresCuentaRapida,
@@ -1392,6 +1393,34 @@ export async function marcarPagadoGastoAction(
   } catch (err) {
     if (isApiError(err)) return failConCodigo<Gasto>(err);
     return { ok: false, error: err instanceof Error ? err.message : "Error desconocido", code: "SIN_CONEXION" };
+  }
+}
+
+/**
+ * «Mover a la tienda» (5-dic-2026, pedido de Dirección): marca el gasto como
+ * de la tienda. Es la reclasificación de siempre — `PATCH /v1/expenses/:id`
+ * con SOLO la categoría (`cuerpoMoverATienda`) y el control de versión —, así
+ * que el API aplica sus candados (mes cerrado, gasto repartido, 409
+ * `CONFLICTO_VERSION`…) y su mensaje se pinta tal cual. Nunca lanza. En el
+ * éxito revalida lo de «Verificar / editar» y Compras de la tienda, que es
+ * donde el gasto aparece ahora.
+ */
+export async function moverGastoATiendaAction(
+  id: string,
+  input: { if_updated_at?: string | null } = {},
+): Promise<ActionResult<Gasto>> {
+  if (!esUuid(id)) return { ok: false, error: "Gasto inválido.", code: "ENTRADA_INVALIDA", status: 400 };
+  try {
+    const updated = await apiServer<Gasto>(`/v1/expenses/${id}`, {
+      method: "PATCH",
+      body: cuerpoMoverATienda(input.if_updated_at),
+    });
+    revalidarVerificacion();
+    revalidatePath("/admin/inventory/compras");
+    return { ok: true, data: updated };
+  } catch (err) {
+    if (isApiError(err)) return failConCodigo<Gasto>(err);
+    return { ok: false, error: TEXTO_MOVER_A_TIENDA_FALLO, code: "SIN_CONEXION" };
   }
 }
 

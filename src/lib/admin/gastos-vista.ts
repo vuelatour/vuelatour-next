@@ -276,7 +276,7 @@ export interface OpcionesQueryGastos {
 // gasto (que ahora se convierten en compra desde la tienda).
 export const TITULO_COMPRAS_FUERA_DE_GASTOS = "Las refacciones se llevan en Compras de la tienda";
 export const DESCRIPCION_COMPRAS_FUERA_DE_GASTOS =
-  "Las compras de refacciones (mercancía, envío, aduana), sus gastos y las refacciones que se capturaron como gasto no salen aquí: viven en Compras de la tienda, y desde ahí se le cargan al avión. Sí cuentan en conciliación, balance y reportes.";
+  "Las compras de refacciones (mercancía, envío, aduana), sus gastos y las refacciones que se capturaron como gasto no salen aquí: viven en Compras de la tienda, y desde ahí se le cargan al avión. Sí cuentan en conciliación, balance y reportes. ¿Un gasto de aquí es de la tienda? Muévelo con ⋯ → «Mover a la tienda».";
 export const DESCRIPCION_COMPRAS_EN_VISTA_ENFOCADA =
   "En esta vista enfocada sí se incluyen los gastos de compras y las refacciones, para que el que buscas aparezca.";
 export const ETIQUETA_IR_A_COMPRAS = "Ir a Compras";
