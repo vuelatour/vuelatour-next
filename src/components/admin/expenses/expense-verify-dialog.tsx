@@ -213,7 +213,7 @@ import {
   AYUDA_RECLASIFICAR_COMISION,
   CATEGORIA_COMISARIATO,
   CATEGORIA_OTROS_MOVIMIENTOS,
-  CATEGORIAS_CAPTURA,
+  CATEGORIAS_EDICION_GASTO,
   CATEGORIAS_REPARTIBLES,
   HINT_VUELO_COMISION,
   VENTANA_VUELOS_COMISION,
@@ -293,10 +293,11 @@ import { AvisoCapturaAntesDelInicio } from "@/components/admin/aviso-captura-ini
 // GASOLINA/VISITA/PERSONAL_DUENO (400 con mensaje claro si el gasto los
 // tiene: quitarlos primero). FIJO y VISITA son LEGADO: no se ofrecen para
 // reclasificar, pero un gasto histórico que las traiga se agrega a sus
-// opciones (ver categoriaOptions).
-const CATEGORIAS = CATEGORIAS_CAPTURA.flatMap((c) =>
-  c === "GAS" ? [c, "ATERRIZAJE"] : [c],
-).map(opcionCategoriaGasto);
+// opciones (ver categoriaOptions). REFACCION igual desde el 5-dic-2026: las
+// refacciones viven en Compras de la tienda, así que ya no se reclasifica un
+// gasto HACIA ella (ni a mano ni por la IA, que solo aplica lo que está en
+// esta lista); la que ya la trae la conserva.
+const CATEGORIAS = CATEGORIAS_EDICION_GASTO.map(opcionCategoriaGasto);
 
 // Medios de pago: FUENTE ÚNICA en @/lib/admin/medios-pago. Las opciones son
 // POR GASTO (`opcionesMedioVerificacion`): los de captura y «Bodega

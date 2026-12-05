@@ -183,14 +183,14 @@ describe("consultas: lista, contadores y Excel", () => {
 
   it("base con todo: nombres del API y banco como booleano", () => {
     const f = leer(
-      `aeronave_id=${UUID}&categoria=REFACCION&medio=EFECTIVO&piloto=${UUID2}&desde=2026-10-01&hasta=2026-10-14&facturacion=PENDIENTE&banco=sin_conciliar&orden=captura`,
+      `aeronave_id=${UUID}&categoria=INDIRECTO&medio=EFECTIVO&piloto=${UUID2}&desde=2026-10-01&hasta=2026-10-14&facturacion=PENDIENTE&banco=sin_conciliar&orden=captura`,
     );
     expect(queryBaseGastos(f, HOY)).toEqual({
       excluir_categoria: "NOMINA",
       sin_compras: true,
       sin_refacciones: true,
       aeronave_id: UUID,
-      categoria: "REFACCION",
+      categoria: "INDIRECTO",
       medio_pago: "EFECTIVO",
       usuario_captura_id: UUID2,
       desde: "2026-10-01",

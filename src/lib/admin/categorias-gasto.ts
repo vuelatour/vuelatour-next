@@ -220,12 +220,27 @@ export const CATEGORIAS_FILTRO_GASTO: readonly string[] = [
  * que ver con refacciones; todo se mete por la tienda y desde ahí se le carga
  * al avión». El ALTA «Nuevo gasto (oficina)» ofrece `CATEGORIAS_CAPTURA` menos
  * REFACCION (se registra en Compras de la tienda: «Compra directa» /
- * «Registrar compra»). La EDICIÓN de un gasto histórico y el filtro de Gastos
- * conservan la categoría.
+ * «Registrar compra»).
+ *
+ * 5-dic-2026 (pedido de Dirección: «separar por completo los gastos y compras
+ * de la tienda de los de la empresa»): tampoco se ofrece al EDITAR
+ * (`CATEGORIAS_EDICION_GASTO`) ni en el filtro de Gastos. Reclasificar un
+ * gasto a «Refacción» lo sacaba de Gastos en silencio (la lista las excluye)
+ * y lo mandaba a «por convertir» de la tienda; y el filtro «Refacción»
+ * devolvía siempre una lista vacía. Un gasto que YA es REFACCION conserva su
+ * categoría al abrirlo (valor legado: el diálogo la agrega a sus opciones).
  */
 export const CATEGORIA_SOLO_TIENDA = "REFACCION";
 export const CATEGORIAS_CAPTURA_GASTO_NUEVO: readonly string[] = CATEGORIAS_CAPTURA.filter(
   (c) => c !== CATEGORIA_SOLO_TIENDA,
+);
+/**
+ * Categorías que se ofrecen al EDITAR un gasto («Verificar / editar»): las del
+ * alta (sin REFACCION) más ATERRIZAJE, que solo se reclasifica ahí, justo
+ * después de GAS.
+ */
+export const CATEGORIAS_EDICION_GASTO: readonly string[] = CATEGORIAS_CAPTURA_GASTO_NUEVO.flatMap((c) =>
+  c === "GAS" ? [c, "ATERRIZAJE"] : [c],
 );
 export const TEXTO_REFACCION_EN_TIENDA =
   "¿Es una refacción? Se registra en Compras de la tienda (Compra directa), no aquí.";

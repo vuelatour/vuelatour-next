@@ -13460,8 +13460,22 @@ reparto, conciliación, reportes): solo cambian de pantalla.
   filtros dice «Las refacciones se llevan en Compras de la tienda».
 - **Alta «Nuevo gasto (oficina)»**: `CATEGORIAS_CAPTURA_GASTO_NUEVO` (sin
   REFACCION) + nota con enlace «Ir a Compras de la tienda ›»
-  (`TEXTO_REFACCION_EN_TIENDA`). La edición de un gasto histórico
-  (`expense-verify-dialog`) y el filtro de Gastos conservan Refacción.
+  (`TEXTO_REFACCION_EN_TIENDA`). ~~La edición de un gasto histórico
+  (`expense-verify-dialog`) y el filtro de Gastos conservan Refacción.~~
+- **5-dic-2026 (pedido de Dirección: «separar por completo los gastos y
+  compras de la tienda de los de la empresa… quitar la categoría
+  "refacción"»)**: tampoco se ofrece al EDITAR ni en el filtro.
+  `CATEGORIAS_EDICION_GASTO` (= las del alta + ATERRIZAJE tras GAS) es la
+  lista de «Verificar / editar»: reclasificar un gasto a «Refacción» lo sacaba
+  de Gastos en silencio y lo mandaba a «por convertir» de la tienda, y la IA
+  también podía hacerlo (solo aplica lo que está en la lista). Un gasto que YA
+  es REFACCION conserva su categoría (valor legado de `categoriaOptions`, como
+  FIJO y VISITA). `CATEGORIAS_FILTRO_GASTOS_VISTA` ya no la trae (el filtro
+  daba siempre vacío) y `?categoria=REFACCION` de un enlace viejo se IGNORA
+  (`leerFiltrosGastos`). NO se tocaron los puentes de Gastos hacia la tienda
+  («Crear compra con esta factura», «Ligar a una compra», «Unir gastos en una
+  compra»): quitarlos es decisión del cliente, y sin ellos un gasto de la
+  tienda capturado por error como gasto de empresa no tendría cómo pasarse.
 - **Compras de la tienda**: tarjeta «Refacciones registradas como gasto (por
   convertir)» (`listGastos({categoria: "REFACCION", sin_compras: true})`
   filtrado con `esRefaccionPorConvertir`: fuera las salidas de bodega) y

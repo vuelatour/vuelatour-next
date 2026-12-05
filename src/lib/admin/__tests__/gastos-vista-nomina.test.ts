@@ -48,10 +48,14 @@ describe("la nómina se excluye SIEMPRE de Gastos", () => {
     });
   });
 
-  it("el filtro «Categoría» ofrece las 23 restantes, en el mismo orden y sin «Nómina»", () => {
+  it("el filtro «Categoría» ofrece las restantes, en el mismo orden, sin «Nómina» ni «Refacción»", () => {
     expect(CATEGORIAS_FILTRO_GASTOS_VISTA).not.toContain("NOMINA");
-    expect(CATEGORIAS_FILTRO_GASTOS_VISTA).toEqual(CATEGORIAS_FILTRO_GASTO.filter((c) => c !== "NOMINA"));
-    expect(CATEGORIAS_FILTRO_GASTOS_VISTA).toHaveLength(CATEGORIAS_FILTRO_GASTO.length - 1);
+    // 5-dic-2026: «Refacción» vive en Compras de la tienda (ver refacciones-tienda.test).
+    expect(CATEGORIAS_FILTRO_GASTOS_VISTA).not.toContain("REFACCION");
+    expect(CATEGORIAS_FILTRO_GASTOS_VISTA).toEqual(
+      CATEGORIAS_FILTRO_GASTO.filter((c) => c !== "NOMINA" && c !== "REFACCION"),
+    );
+    expect(CATEGORIAS_FILTRO_GASTOS_VISTA).toHaveLength(CATEGORIAS_FILTRO_GASTO.length - 2);
   });
 
   it("`?categoria=NOMINA` (enlace viejo) se IGNORA y marca la franja; nada viaja al API", () => {

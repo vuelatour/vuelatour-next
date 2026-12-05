@@ -36,10 +36,10 @@ describe("los gastos de compras se excluyen SIEMPRE de Gastos (salvo la vista en
   it("lista, contadores y Excel llevan `sin_compras` (junto a `excluir_categoria`)", () => {
     expect(CAMPO_SIN_COMPRAS).toBe("sin_compras");
     expect(CAMPOS_OPCIONALES_GASTOS).toContain("sin_compras");
-    const f = filtros("f=pendientes&categoria=REFACCION");
+    const f = filtros("f=pendientes&categoria=OTRO");
     expect(queryBaseGastos(f, HOY)).toMatchObject({ excluir_categoria: "NOMINA", sin_compras: true });
     expect(queryListaGastos(f, HOY)).toMatchObject({ sin_compras: true, pendientes: true });
-    expect(queryExcelGastos(f, HOY)).toMatchObject({ sin_compras: "true", categoria: "REFACCION", pendientes: "true" });
+    expect(queryExcelGastos(f, HOY)).toMatchObject({ sin_compras: "true", categoria: "OTRO", pendientes: "true" });
   });
 
   it("vista enfocada (`conCompras`): la lista y los contadores NO mandan `sin_compras`; el Excel sigue sin compras", () => {

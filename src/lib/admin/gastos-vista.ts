@@ -7,7 +7,7 @@ import { fmtMonto } from "@/lib/format";
 import { fmtDate } from "@/lib/datetime";
 import { hojasDe, textoHojas } from "@/lib/admin/comprobante-hojas";
 import { esDiaValido, rangoFiltro, uuidFiltro, valorDeCatalogo } from "@/lib/admin/url-params";
-import { CATEGORIAS_FILTRO_GASTO, categoriaGastoLabel } from "@/lib/admin/categorias-gasto";
+import { CATEGORIAS_FILTRO_GASTO, CATEGORIA_SOLO_TIENDA, categoriaGastoLabel } from "@/lib/admin/categorias-gasto";
 import { MEDIOS_CAPTURA_VALUES, medioPagoLabel, textoPagoCorto } from "@/lib/admin/medios-pago";
 import {
   FACTURACION_FILTRO_VALUES,
@@ -126,7 +126,10 @@ export function leerFiltrosGastos(
   if (aeronave) out.aeronave_id = aeronave;
   const categoria = valorDeCatalogo(get("categoria"), CATEGORIAS_FILTRO_GASTO);
   if (categoria === CATEGORIA_FUERA_DE_GASTOS) out.nominaIgnorada = true;
-  else if (categoria) out.categoria = categoria;
+  // `?categoria=REFACCION` (enlace viejo) se IGNORA: Gastos excluye toda esa
+  // categoría, así que el filtro solo podía dar una lista vacía. La nota
+  // permanente bajo los filtros ya dice que viven en Compras de la tienda.
+  else if (categoria && categoria !== CATEGORIA_SOLO_TIENDA) out.categoria = categoria;
   const medio = valorDeCatalogo(get("medio"), MEDIOS_CAPTURA_VALUES);
   if (medio) out.medio = medio;
   const piloto = uuidFiltro(get("piloto"));
@@ -284,9 +287,13 @@ export function textoNotaComprasFueraDeGastos(conCompras: boolean): string {
   return conCompras ? DESCRIPCION_COMPRAS_EN_VISTA_ENFOCADA : DESCRIPCION_COMPRAS_FUERA_DE_GASTOS;
 }
 
-/** Las categorías del filtro de Gastos: las 24 sin «Nómina». */
+/**
+ * Las categorías del filtro de Gastos: todas menos «Nómina» (vive en su
+ * módulo) y, desde el 5-dic-2026, «Refacción» (vive en Compras de la tienda:
+ * Gastos nunca lista esa categoría, así que filtrarla daba siempre vacío).
+ */
 export const CATEGORIAS_FILTRO_GASTOS_VISTA: readonly string[] = CATEGORIAS_FILTRO_GASTO.filter(
-  (c) => c !== CATEGORIA_FUERA_DE_GASTOS,
+  (c) => c !== CATEGORIA_FUERA_DE_GASTOS && c !== CATEGORIA_SOLO_TIENDA,
 );
 
 /**
