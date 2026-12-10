@@ -1,4 +1,5 @@
 import { NAV_GROUPS } from "./nav-items";
+import { TONO_TIENDA, tituloBarraTienda } from "./tienda";
 
 /** Páginas fuera del sidebar que igual queremos titular en el topbar. */
 const EXTRA_TITLES: Record<string, string> = {
@@ -13,7 +14,15 @@ const EXTRA_TITLES: Record<string, string> = {
 export function getPageTitleFromPathname(pathname: string): string | undefined {
   if (EXTRA_TITLES[pathname]) return EXTRA_TITLES[pathname];
 
-  const allItems = NAV_GROUPS.flatMap((g) => g.items);
+  // Air Shop (10-dic-2026): sus pantallas se llaman «Gastos», «Balance»… igual
+  // que otras de VuelaTour; en la barra superior llevan el nombre del módulo
+  // delante («Air Shop · Gastos») para que no se confundan.
+  const allItems = NAV_GROUPS.flatMap((g) =>
+    g.items.map((i) => ({
+      href: i.href,
+      label: g.tono === TONO_TIENDA ? tituloBarraTienda(i.label) : i.label,
+    })),
+  );
 
   const exact = allItems.find((i) => i.href === pathname);
   if (exact) return exact.label;

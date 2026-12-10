@@ -73,6 +73,9 @@ export const NOMBRE_HOJA_BALANCE_GENERAL: Readonly<Record<HojaBalanceGeneral, st
   otros_gastos: "otros gastos",
   repartidos: "repartidos a aviones",
   inventario: "inventario",
+  // Cargo de bodega (10-dic-2026, API 0.0.160): la tienda lleva su balance
+  // aparte y el general ya no trae «inventario»; el cargo está en «refacciones».
+  refacciones: "refacciones",
   // Pago de AFAC (16-oct-2026, API 0.0.89): bloque «AFAC DEL PERIODO».
   otros_movimientos: "otros movimientos",
 };

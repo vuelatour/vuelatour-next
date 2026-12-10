@@ -189,6 +189,8 @@ describe("consultas: lista, contadores y Excel", () => {
       excluir_categoria: "NOMINA",
       sin_compras: true,
       sin_refacciones: true,
+      // 10-dic-2026 (API 0.0.159): Gastos pide SOLO lo de VuelaTour.
+      unidad: "VUELATOUR",
       aeronave_id: UUID,
       categoria: "INDIRECTO",
       medio_pago: "EFECTIVO",

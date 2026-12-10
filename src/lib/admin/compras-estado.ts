@@ -21,6 +21,7 @@ import { categoriaGastoLabel } from "@/lib/admin/categorias-gasto";
 import { cuentaParaAlta } from "@/lib/admin/cuentas-gasto";
 import { medioPagoLabel } from "@/lib/admin/medios-pago";
 import { PESTANAS_COMPRAS, type FiltroCompras } from "@/lib/admin/titulos-pestana";
+import { ETIQUETA_MOVER_A_TIENDA, ETIQUETA_REGRESAR_A_VUELATOUR, pantallaTienda } from "@/lib/admin/tienda";
 import {
   fmtMontoMoneda,
   toNum,
@@ -868,12 +869,15 @@ export function avisoTopeGastosDeCompras(mostrados: number, total: number): stri
 // =============================================================================
 
 // 5-dic-2026: la tarjeta también recibe los gastos que la oficina mueve desde
-// Gastos con «Mover a la tienda» (`lib/admin/mover-a-tienda.ts`), que pueden
+// Gastos con «Mover a Air Shop» (`lib/admin/mover-a-tienda.ts`), que pueden
 // no ser refacciones (bidones, una aspiradora). Por eso el título habla de
 // «gastos de la tienda» y la descripción dice cómo regresar uno a Gastos.
+// 10-dic-2026 (la tienda es otro negocio): el regreso ya no es «cámbiale la
+// categoría» sino «Regresar a VuelaTour» en Air Shop → Gastos. La tarjeta
+// sigue listando TODA refacción sin compra, sea de la tienda o de un avión
+// (esas siguen siendo de VuelaTour hasta que se conviertan).
 export const TITULO_REFACCIONES_POR_CONVERTIR = "Gastos de la tienda por convertir en compra";
-export const DESCRIPCION_REFACCIONES_POR_CONVERTIR =
-  "Gastos que son de la tienda y todavía no están en una compra: las refacciones que se capturaron en Gastos y los que la oficina mueve desde Gastos con «Mover a la tienda». Ya no salen en Gastos; conviértelos en compra para recibir los artículos en bodega y venderlos al avión desde aquí. Sus números no cambian hasta que los conviertas. Si uno se movió por error, ábrelo con «Ver / editar» y cámbiale la categoría: regresa a Gastos.";
+export const DESCRIPCION_REFACCIONES_POR_CONVERTIR = `Gastos que todavía no están en una compra: las refacciones que se capturaron en Gastos y los que la oficina mueve desde Gastos con «${ETIQUETA_MOVER_A_TIENDA}». Ya no salen en Gastos; conviértelos en compra para recibir los artículos en bodega y venderlos al avión desde aquí. Sus números no cambian hasta que los conviertas. Si uno se movió por error, regrésalo en ${pantallaTienda("gastos")} con ⋯ → «${ETIQUETA_REGRESAR_A_VUELATOUR}».`;
 export const VACIO_REFACCIONES_POR_CONVERTIR = "No hay gastos de la tienda sueltos: todos están ya en una compra.";
 export const BOTON_CONVERTIR_EN_COMPRA = "Convertir en compra";
 export const TITULO_CONVERTIR_EN_COMPRA =

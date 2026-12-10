@@ -17,7 +17,9 @@ describe("notaRefaccionAlta", () => {
     expect(notaRefaccionAlta({ conAvion: true })).toBe(NOTA_REFACCION_CON_AVION);
     expect(notaRefaccionAlta({ conAvion: false })).toBe(NOTA_REFACCION_SIN_AVION);
     expect(NOTA_REFACCION_CON_AVION).toContain("hoja Gastos Indirectos");
-    expect(NOTA_REFACCION_CON_AVION).toContain("regístrala desde Compras de la tienda");
+    // 10-dic-2026: la pantalla se llama «Compras de Air Shop» (el nombre sale de `tienda.ts`).
+    expect(NOTA_REFACCION_CON_AVION).toContain("regístrala desde Compras de Air Shop");
+    expect(NOTA_REFACCION_SIN_AVION).toContain("desde Compras de Air Shop («Vincular gasto ya registrado»)");
     expect(NOTA_REFACCION_SIN_AVION).toContain("gasto de la empresa");
     expect(NOTA_REFACCION_SIN_AVION).toContain("Vincular gasto ya registrado");
     // Nada de «¿A dónde va la refacción?» ni de precio de venta obligatorio.

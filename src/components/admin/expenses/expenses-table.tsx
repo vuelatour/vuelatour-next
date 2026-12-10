@@ -720,7 +720,7 @@ export function ExpensesTable({
               providers={providers}
               fotoUrl={f.gasto.foto_url ? fotoUrls[f.gasto.foto_url] : undefined}
               rol={rol}
-              // «Mover a la tienda» (5-dic-2026) solo vive en esta tabla. La
+              // «Mover a Air Shop» (5-dic-2026; antes «Mover a la tienda») solo vive en esta tabla. La
               // de Nómina la comparte, pero la nómina nunca es movible.
               conMoverATienda
             />

@@ -29,6 +29,9 @@ import {
   WalletIcon,
   ArrowsRightLeftIcon,
   ArrowTrendingUpIcon,
+  ScaleIcon,
+  TagIcon,
+  BuildingLibraryIcon,
   ClockIcon as GaugeIconAlias,
 } from "@heroicons/react/24/outline";
 import type { ComponentType, SVGProps } from "react";
@@ -36,6 +39,13 @@ import type { PermisosMe, Rol } from "@/types/me";
 import { ROLES_GASTOS_PERSONALES, esDireccion } from "@/lib/admin/roles";
 import { ROLES_NOMINA, TITULO_NOMINA } from "@/lib/admin/nomina";
 import { ROLES_VEN_CORREOS_CLIENTE, TITULO_CORREOS_ENVIADOS } from "@/lib/admin/correo-cliente";
+import {
+  NOMBRE_TIENDA,
+  SECCIONES_TIENDA,
+  TONO_TIENDA,
+  type ClaveSeccionTienda,
+  type TonoModulo,
+} from "@/lib/admin/tienda";
 
 export interface NavItem {
   label: string;
@@ -63,7 +73,24 @@ export interface NavItem {
 export interface NavGroup {
   label: string;
   items: NavItem[];
+  /**
+   * Tono propio del grupo (10-dic-2026): «Air Shop» se pinta en violeta en el
+   * menú (título y ítem activo) y en Inicio, para que se vea que es otro
+   * negocio. Sin valor = el rojo de la casa, como siempre. El color NO se
+   * escribe aquí: quien pinta el grupo le pone `CLASE_MODULO_TIENDA`.
+   */
+  tono?: TonoModulo;
 }
+
+/** Ícono de cada pantalla de Air Shop (la lista y los roles viven en `tienda.ts`, que es puro). */
+const ICONO_SECCION_TIENDA: Record<ClaveSeccionTienda, NavItem["icon"]> = {
+  balance: ScaleIcon,
+  inventario: ArchiveBoxIcon,
+  compras: ShoppingCartIcon,
+  ventas: TagIcon,
+  gastos: BanknotesIcon,
+  bancos: BuildingLibraryIcon,
+};
 
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -171,25 +198,8 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: ShieldCheckIcon,
         roles: ["ADMIN", "COORDINADOR", "MECANICO"],
       },
-      {
-        // DOS pantallas (6-nov-2026, pedido del dueño: «separar en dos
-        // pantallas el inventario y las compras o gastos de la tienda»):
-        // «Inventario» = la bodega (existencias, salidas, cardex) y «Compras
-        // de la tienda» = lo que se compra y lo que se paga por ello (compra
-        // directa, pedidos por recibir, gastos de compras). Antes era un solo
-        // ítem «Inventario/Tienda» (12-oct-2026). `itemNavActivo` enciende
-        // solo el más específico (la ruta de compras cuelga de la de bodega).
-        label: "Inventario",
-        href: "/admin/inventory",
-        icon: ArchiveBoxIcon,
-        roles: ["ADMIN", "COORDINADOR", "MECANICO", "SOCIO"],
-      },
-      {
-        label: "Compras de la tienda",
-        href: "/admin/inventory/compras",
-        icon: ShoppingCartIcon,
-        roles: ["ADMIN", "COORDINADOR", "MECANICO", "SOCIO"],
-      },
+      // «Inventario» y «Compras de la tienda» salieron de aquí el 10-dic-2026:
+      // viven en su propio grupo, «Air Shop» (abajo). Las URLs no cambiaron.
       {
         label: "Multas",
         href: "/admin/multas",
@@ -198,6 +208,24 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       { label: "Rutas", href: "/admin/routes", icon: MapIcon },
     ],
+  },
+  {
+    // AIR SHOP (10-dic-2026, API 0.0.159, invariante 153 del API; pedido del
+    // cliente: «aislarlo como si fuera un módulo de otra empresa… con otro
+    // color… y ponle otro nombre, como Air Shop»). Las seis pantallas, sus
+    // rutas y sus roles salen de `SECCIONES_TIENDA` (la MISMA lista arma las
+    // pestañas del marco del módulo). Inventario y Compras conservan los
+    // roles de siempre; Balance, Ventas, Gastos y Bancos son dinero de la
+    // tienda: ADMIN y COORDINADOR (Dirección ve todo). Todas cuelgan de
+    // `/admin/inventory`: `itemNavActivo` enciende solo la más específica.
+    label: NOMBRE_TIENDA,
+    tono: TONO_TIENDA,
+    items: SECCIONES_TIENDA.map((s) => ({
+      label: s.etiqueta,
+      href: s.href,
+      icon: ICONO_SECCION_TIENDA[s.clave],
+      roles: [...s.roles],
+    })),
   },
   {
     label: "Catálogos",
@@ -378,4 +406,13 @@ export function filterNavGroupsForRole(
         (rol != null && it.permiso != null && permisos?.[it.permiso] === true),
     ),
   })).filter((g) => g.items.length > 0);
+}
+
+/**
+ * ¿Ese rol tiene en su menú la pantalla `href`? Mismo filtro del menú
+ * (10-dic-2026): lo usa Air Shop → Bancos para ofrecer el enlace a
+ * Conciliación solo a quien puede abrirla.
+ */
+export function rolVeRuta(rol: Rol | undefined, href: string, permisos?: PermisosMe | null): boolean {
+  return filterNavGroupsForRole(rol, permisos).some((g) => g.items.some((i) => i.href === href));
 }

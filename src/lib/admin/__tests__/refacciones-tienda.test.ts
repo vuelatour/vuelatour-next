@@ -65,8 +65,9 @@ describe("el alta de oficina ya no ofrece Refacción", () => {
     expect(dialogo).not.toMatch(/const CATEGORIAS = CATEGORIAS_CAPTURA\.map/);
     expect(dialogo).toContain('data-nota="refacciones-en-tienda"');
     expect(dialogo).toContain("href={HREF_COMPRAS_TIENDA}");
-    expect(TEXTO_REFACCION_EN_TIENDA).toBe("¿Es una refacción? Se registra en Compras de la tienda (Compra directa), no aquí.");
-    expect(ETIQUETA_IR_A_COMPRAS_TIENDA).toBe("Ir a Compras de la tienda ›");
+    // 10-dic-2026: la pantalla se llama «Compras de Air Shop» (el nombre sale de `tienda.ts`).
+    expect(TEXTO_REFACCION_EN_TIENDA).toBe("¿Es una refacción? Se registra en Compras de Air Shop (Compra directa), no aquí.");
+    expect(ETIQUETA_IR_A_COMPRAS_TIENDA).toBe("Ir a Compras de Air Shop ›");
     expect(HREF_COMPRAS_TIENDA).toBe("/admin/inventory/compras");
   });
 });
@@ -131,10 +132,14 @@ describe("Gastos deja fuera toda la categoría REFACCION", () => {
   });
 
   it("la nota bajo los filtros lo dice con las palabras de Pablo", () => {
-    expect(TITULO_COMPRAS_FUERA_DE_GASTOS).toBe("Las refacciones se llevan en Compras de la tienda");
+    // 10-dic-2026 (la tienda es otro negocio): la nota nombra el módulo y ya
+    // NO promete que esos gastos cuentan en el balance de VuelaTour.
+    expect(TITULO_COMPRAS_FUERA_DE_GASTOS).toBe("Lo de la tienda se lleva en Air Shop");
     expect(DESCRIPCION_COMPRAS_FUERA_DE_GASTOS).toMatch(/refacciones que se capturaron como gasto/);
-    expect(DESCRIPCION_COMPRAS_FUERA_DE_GASTOS).toMatch(/desde ahí se le cargan al avión/);
-    expect(DESCRIPCION_COMPRAS_FUERA_DE_GASTOS).toMatch(/Sí cuentan en conciliación, balance y reportes\./);
+    expect(DESCRIPCION_COMPRAS_FUERA_DE_GASTOS).toMatch(/se llevan en Air Shop, que tiene su propio balance/);
+    expect(DESCRIPCION_COMPRAS_FUERA_DE_GASTOS).toMatch(/desde ahí se le venden al avión/);
+    expect(DESCRIPCION_COMPRAS_FUERA_DE_GASTOS).toMatch(/En Conciliación sí aparecen\./);
+    expect(DESCRIPCION_COMPRAS_FUERA_DE_GASTOS).not.toMatch(/balance y reportes/);
   });
 });
 
@@ -159,12 +164,16 @@ describe("Compras de la tienda: «Gastos de la tienda por convertir en compra»"
   });
 
   it("textos", () => {
-    // 5-dic-2026: también recibe lo que la oficina mueve con «Mover a la tienda».
+    // 5-dic-2026: también recibe lo que la oficina mueve con «Mover a Air Shop»
+    // (10-dic-2026: el regreso es «Regresar a VuelaTour» en Air Shop → Gastos).
     expect(TITULO_REFACCIONES_POR_CONVERTIR).toBe("Gastos de la tienda por convertir en compra");
     expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).toMatch(/Ya no salen en Gastos/);
-    expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).toMatch(/los que la oficina mueve desde Gastos con «Mover a la tienda»/);
+    expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).toMatch(/los que la oficina mueve desde Gastos con «Mover a Air Shop»/);
     expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).toMatch(/Sus números no cambian hasta que los conviertas\./);
-    expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).toMatch(/cámbiale la categoría: regresa a Gastos\./);
+    expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).toMatch(
+      /regrésalo en Air Shop → Gastos con ⋯ → «Regresar a VuelaTour»\.$/,
+    );
+    expect(DESCRIPCION_REFACCIONES_POR_CONVERTIR).not.toMatch(/cámbiale la categoría/);
     expect(VACIO_REFACCIONES_POR_CONVERTIR).toBe("No hay gastos de la tienda sueltos: todos están ya en una compra.");
     expect(BOTON_CONVERTIR_EN_COMPRA).toBe("Convertir en compra");
     expect(TEXTO_CONVERTIR_FALLO).toMatch(/El gasto sigue aquí/);

@@ -14525,3 +14525,101 @@ cotizado $15,622.57).
 - Prueba: `conciliacion/__tests__/import-doble-clic.test.ts` (regex sobre el
   fuente: guarda antes de la llamada, una sola llamada, se suelta al
   contestar). No se probó en Chrome.
+
+## Air Shop: la tienda es un módulo aparte, con otro color (10-dic-2026, API 0.0.159, invariante 153 del API)
+
+Pedido del cliente: «Lo de la tienda debemos aislarlo como si fuera un módulo
+de otra empresa completamente aparte, pero que sí le pueda vender de forma
+sencilla las refacciones a un avión… con otro color… que esa tienda tenga sus
+propios gastos, balance, conciliación, ingresos… y ponle otro nombre, como Air
+Shop.» **Orden de deploy: API antes que panel.**
+
+- **Identidad ÚNICA: `lib/admin/tienda.ts`** (PURO). El nombre
+  (`NOMBRE_TIENDA`), las rutas, las seis pantallas con sus roles
+  (`SECCIONES_TIENDA`: la MISMA lista arma el grupo del menú y las pestañas
+  del marco), quién ve el dinero (`puedeVerDineroTienda`), los nombres del
+  ámbito de color y cómo se nombra desde fuera (`pantallaTienda("gastos")` =
+  «Air Shop → Gastos», `ETIQUETA_MOVER_A_TIENDA`,
+  `ETIQUETA_REGRESAR_A_VUELATOUR`). **Nadie más escribe «Air Shop» ni el
+  violeta a mano**: lo vigila `__tests__/tienda-color.test.ts` recorriendo
+  todo `src` sin comentarios.
+- **Color: SOLO dentro del módulo.** La paleta de marca apunta a variables
+  (`--color-brand-N: var(--brand-N)` en `@theme inline`); el rojo de siempre
+  vive en `:root` con los mismos diez hex. UN bloque de `globals.css` las
+  re-declara en violeta (más `--primary`, `--ring`, `--fila-activa*` y los dos
+  del sidebar) con dos puertas: `.modulo-tienda` (el marco
+  `app/admin/inventory/layout.tsx` y el grupo «Air Shop» del menú y de
+  Inicio) y `html[data-modulo="tienda"] [data-base-ui-portal]` (diálogos y
+  menús viven en portales fuera del marco; el atributo lo pone
+  `tienda/ambito-tienda.tsx`). Una pantalla del módulo usa `brand-*` /
+  `primary` como cualquier otra y sale violeta sola: **nunca** `violet-*` ni
+  un hex. En CSS a mano se usa `var(--brand-N)`, no `var(--color-brand-N)`.
+- **Rutas** (todas bajo `/admin/inventory`, las URLs viejas no cambiaron):
+  Balance `/balance`, Inventario (raíz), Compras `/compras`, Ventas `/ventas`,
+  Gastos `/gastos`, Bancos `/bancos`. Inventario y Compras: ADMIN,
+  COORDINADOR, MECANICO, SOCIO. Las cuatro de DINERO: ADMIN y COORDINADOR
+  (Dirección ve todo); cada página revisa el rol ANTES de llamar al API y
+  pinta `DineroTiendaSinPermiso`. Barra superior «Air Shop · Gastos»; pestaña
+  del navegador «Gastos · Air Shop» (`TITULOS_TIENDA`).
+- **El panel NO calcula dinero.** Balance y Ventas pintan
+  `GET /v1/inventory/tienda/balance` y `…/ventas` con
+  `lib/admin/tienda-dinero.ts` (acomoda y redacta: ninguna suma, resta ni
+  conversión; `null` ⇒ «—», jamás 0; pesos y dólares nunca en una cifra).
+  Gastos y Bancos leen `GET /v1/expenses?unidad=TIENDA` y solo CUENTAN
+  renglones (`lib/admin/tienda-gastos.ts`). **Una consulta por pantalla.**
+- **Unidad de negocio del gasto** (`gasto.unidad_negocio`: `VUELATOUR` |
+  `TIENDA`). Gastos de VuelaTour manda SIEMPRE `unidad=VUELATOUR` (lista,
+  contadores y Excel; la vista enfocada no) desde `queryBaseGastos`. El lector
+  tolera un API previo solo para `VUELATOUR`; pedir `TIENDA` a un API viejo
+  falla a propósito (releer sin el campo pintaría los gastos de VuelaTour como
+  de la tienda). La etiqueta por tipo (`claseGastoTienda`, espejo del API):
+  «Pago de compra» y «Mercancía por registrar» NO restan; «Gasto de la
+  tienda» sí.
+- **La unidad se cambia SOLO por su ruta**: `PATCH /v1/expenses/:id/unidad`.
+  «Mover a Air Shop» (⋯ de Gastos; Dirección, Administración y Coordinación)
+  es UNA llamada desde el API 0.0.160: `{ unidad_negocio: 'TIENDA', categoria }`
+  (`cuerpoMoverATienda(destino, categoriaActual)` de
+  `lib/admin/mover-a-tienda.ts`). El diálogo PREGUNTA «¿Qué es este gasto?» y
+  no deja confirmar sin respuesta (nada preseleccionado; cada apertura empieza
+  sin respuesta): «Mercancía para vender» ⇒ `REFACCION` (queda «Mercancía por
+  registrar», no resta) · «Gasto de la tienda» ⇒ conserva Paquetería,
+  Operaciones u Otro y cualquier otra categoría pasa a «Otro» (sí resta). El
+  API cambia unidad y categoría juntas o nada: ya NO existe el estado «a
+  medias» ni «Reintentar». Un gasto con avión, vuelo o tramo se frena en el
+  diálogo sin llamar al API (abre «Verificar / editar»); el repartido entre
+  aviones lo rechaza el API (409 `GASTO_REPARTIDO`) y su texto sale en el
+  toast con el diálogo abierto. **Panel nuevo contra un API ≤ 0.0.159 ⇒ 400
+  «property categoria should not exist»: API antes que panel.** «Regresar a
+  VuelaTour» (⋯ de Air Shop → Gastos; `cuerpoCambiarUnidad`, solo la unidad)
+  confirma y no se ofrece al pago de una compra; el gasto regresa con la
+  categoría que tenía EN la tienda (la original queda en la bitácora).
+  «Registrar gasto de la tienda» arma el cuerpo con `cuerpoGastoTienda`
+  (nunca avión, vuelo ni tramo) y la action lo pasa por una lista blanca.
+- **Códigos del API** (`CODIGOS_UNIDAD`; el `message` ya viene redactado y se
+  pinta TAL CUAL, se decide por código): `GASTO_TIENDA_SOLO_OFICINA` (403),
+  `GASTO_CON_AVION`, `GASTO_ES_CARGO_DE_BODEGA`, `CATEGORIA_NO_ES_DE_TIENDA`,
+  `GASTO_DE_COMPRA`, `UNIDAD_POR_SU_RUTA`, `GASTO_DE_LA_TIENDA`, los del
+  0.0.160 (`GASTO_REPARTIDO`, `CATEGORIA_NO_SE_MUEVE`,
+  `CATEGORIA_SOLO_HACIA_TIENDA`) y el `MES_CERRADO` de siempre.
+- **«Ver en balance» con la tienda aparte** (API 0.0.160): el cargo de una
+  salida de bodega llega con `hoja_general: 'refacciones'` (el general ya no
+  trae «inventario»; `NOMBRE_HOJA_BALANCE_GENERAL` conserva las dos llaves) y
+  un gasto de la tienda llega sin ubicación (no vive en ningún libro de
+  VuelaTour).
+- **VuelaTour**: su Balance general ya no trae la hoja de inventario ni la
+  utilidad de la tienda (lo decide el API; el libro en pantalla pinta las
+  hojas que lleguen). `/admin/reportes` dice «Air Shop lleva su propio
+  balance» con enlace solo para quien ve el dinero de la tienda.
+- Pruebas: `lib/admin/__tests__/tienda.test.ts` (identidad, menú, roles,
+  títulos y cableado de las pantallas), `tienda-color.test.ts`,
+  `tienda-dinero.test.ts`, `tienda-gastos.test.ts`,
+  `gastos-vista-unidad.test.ts`, `mover-a-tienda.test.ts` y
+  `lib/api/__tests__/expenses-server-excluir.test.ts`. Visto en Chrome con el
+  arnés (API simulado, tema oscuro): colores dentro y fuera del módulo, banda,
+  menú, Gastos, «Registrar gasto de la tienda», Balance, Ventas, Bancos y el
+  diálogo «Mover a Air Shop» (las dos respuestas y un rechazo del API). No se
+  vio con datos reales ni la descarga del Excel.
+- Las secciones del 6-nov-2026 («Inventario y Compras de la tienda», «Las
+  refacciones viven en Compras de la tienda») y del 5-dic-2026 («Mover a la
+  tienda») quedan como historia: los nombres y el flujo vigentes son los de
+  esta sección.

@@ -470,7 +470,7 @@ describe("«Compra directa»: el botón de Inventario/Tienda y el diálogo en mo
     expect(inventario).not.toContain("getTipoCambioOficial");
     expect(inventario).not.toContain("ShoppingCartIcon");
     expect(inventario).toContain("data-enlace-compras-tienda");
-    expect(inventario).toContain("Compras y gastos de la tienda ›");
+    expect(inventario).toContain("Ir a Compras ›");
   });
 
   it("el diálogo: en modo directa el pago es «ahora» sin radios, pregunta cómo se pagó, «Ya está en bodega» nace sin marcar, registra los gastos aparte y al final recibe (si se marcó) y se queda en Inventario", () => {

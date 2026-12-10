@@ -188,6 +188,98 @@ export interface TiendaResumen {
   regla_costo?: ReglaCosto;
 }
 
+// ───────────────────────── Air Shop: el dinero de la tienda ─────────────────────────
+// (10-dic-2026, API 0.0.159, invariante 153 del API). El panel NO calcula
+// dinero: pinta lo que mandan estas tres rutas. `null` = no se pudo saber /
+// no aplica (se pinta «—», jamás 0). Pesos y dólares NUNCA se suman.
+
+/** Conteo y sumas por moneda de un grupo de gastos de la tienda. */
+export interface SumaPorMonedaTienda {
+  n: number;
+  mxn: number;
+  usd: number;
+}
+
+/** GET /v1/inventory/tienda/balance?desde&hasta (ADMIN/COORDINADOR; Dirección pasa). */
+export interface TiendaBalance {
+  /** «Air Shop» (lo manda el API; el panel usa `NOMBRE_TIENDA`). */
+  nombre: string;
+  /** null (o sus dos fechas null) = todo el historial. */
+  periodo: { desde: string | null; hasta: string | null } | null;
+  margen_venta_pct: number;
+  ventas: {
+    mxn: number | null;
+    costo_mxn: number | null;
+    utilidad_mxn: number | null;
+    /** Respaldo: ventas SIN tipo de cambio, en dólares. Van APARTE. */
+    usd: number | null;
+    costo_usd: number | null;
+    utilidad_usd: number | null;
+    unidades: number;
+    productos: number;
+    /** Ventas cuya utilidad no se pudo calcular (no están sumadas). */
+    sin_utilidad: number;
+  };
+  /** Gastos PROPIOS de la tienda: SÍ restan. */
+  gastos_operacion: SumaPorMonedaTienda & {
+    /** Los dólares pasados a pesos; null si alguno no tiene T.C. */
+    usd_en_mxn: number | null;
+    sin_tc_n: number;
+    /** Lo que resta en pesos; null si algún dólar no se pudo convertir. */
+    total_mxn: number | null;
+  };
+  /** Pagos de compras: se volvieron inventario, NO restan. */
+  compras_pagadas: SumaPorMonedaTienda;
+  /** Refacciones capturadas como gasto sin compra: NO restan. */
+  mercancia_por_registrar: SumaPorMonedaTienda;
+  /** Todo lo que salió por la tienda en el periodo. */
+  pagado_total: SumaPorMonedaTienda;
+  /** null = no se pudo calcular (lo explican los `avisos`). */
+  resultado: { mxn: number | null; exacto: boolean };
+  /** Frases del API: se pintan tal cual. */
+  avisos: string[];
+  /** Lo que la tienda le cargó a los aviones en el periodo. */
+  cargos_a_aviones: SumaPorMonedaTienda & { mxn_total: number | null; sin_tc_n: number };
+  /** La bodega a costo HOY (no depende del periodo). */
+  inventario: {
+    productos: number;
+    piezas: number;
+    valor_mxn: number;
+    valor_usd_sin_tc: number | null;
+    tc_hoy: number | null;
+  };
+}
+
+/** Una venta de la tienda = un cargo de bodega a un avión. */
+export interface TiendaVentaFila {
+  gasto_id: string;
+  /** YYYY-MM-DD (día Cancún). */
+  fecha: string;
+  aeronave_id: string | null;
+  matricula: string | null;
+  movimiento_id: string | null;
+  item_id: string | null;
+  producto: string | null;
+  numero_parte: string | null;
+  /** Cantidad de la salida COMPLETA (si se repartió, es la de todos los aviones). */
+  cantidad: number | null;
+  /** Entre cuántos aviones se repartió esa salida (1 = un solo avión). */
+  repartido_entre: number;
+  monto: number;
+  moneda: "MXN" | "USD";
+  tc: number | null;
+  /** El monto en pesos; null si es en dólares sin tipo de cambio. */
+  monto_mxn: number | null;
+}
+
+/** GET /v1/inventory/tienda/ventas?desde&hasta (ADMIN/COORDINADOR; Dirección pasa). */
+export interface TiendaVentas {
+  nombre: string;
+  periodo: { desde: string | null; hasta: string | null } | null;
+  ventas: TiendaVentaFila[];
+  totales: { n: number; mxn: number; usd: number; mxn_total: number | null; sin_tc_n: number };
+}
+
 /** Ítem enriquecido con stock y valuación calculados por el API. */
 export interface InventarioItemWithStock extends InventarioItem {
   stock: number;

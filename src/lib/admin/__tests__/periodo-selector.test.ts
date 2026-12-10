@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { NAV_GROUPS } from "../nav-items";
 import {
   ANIO_MINIMO,
   ESPERA_APLICAR_MS,
@@ -75,16 +76,22 @@ describe("cableado del selector y de Reportes", () => {
     expect(src).toMatch(/<Suspense key=\{`\$\{desde\}:\$\{hasta\}`\} fallback=\{<PreCierreCardCargando \/>\}>\s*<PreCierreCard desde=\{desde\} hasta=\{hasta\} \/>\s*<\/Suspense>/);
   });
 
-  it("el menú trae DOS pantallas: «Inventario» y «Compras de la tienda» (6-nov-2026, pedido del dueño)", () => {
+  it("el menú trae DOS pantallas: «Inventario» y «Compras» (6-nov-2026, pedido del dueño; desde el 10-dic-2026 en el grupo «Air Shop»)", () => {
     const nav = readFileSync(path.resolve(raiz, "lib/admin/nav-items.ts"), "utf8");
-    expect(nav).toContain('label: "Inventario",');
-    expect(nav).toContain('label: "Compras de la tienda",');
-    expect(nav).toContain('href: "/admin/inventory/compras",');
     expect(nav).not.toContain("Inventario/Tienda\"");
+    // Las dos siguen siendo ítems del menú con su URL de siempre; ya no en
+    // «Flota» sino en el grupo de la tienda (que las arma de `SECCIONES_TIENDA`).
+    const tienda = NAV_GROUPS.find((g) => g.label === "Air Shop");
+    const rutaDe = (label: string) => tienda?.items.find((i) => i.label === label)?.href;
+    expect(rutaDe("Inventario")).toBe("/admin/inventory");
+    expect(rutaDe("Compras")).toBe("/admin/inventory/compras");
+    const flota = NAV_GROUPS.find((g) => g.label === "Flota");
+    expect(flota?.items.some((i) => i.href.startsWith("/admin/inventory"))).toBe(false);
+    // El marco del módulo ya dice «Air Shop»: cada pantalla se titula con su sección.
     const pagina = readFileSync(path.resolve(raiz, "app/admin/inventory/page.tsx"), "utf8");
     expect(pagina).toContain(">Inventario</h1>");
     const compras = readFileSync(path.resolve(raiz, "app/admin/inventory/compras/page.tsx"), "utf8");
-    expect(compras).toContain(">Compras de la tienda</h1>");
+    expect(compras).toContain(">Compras</h1>");
     expect(compras).not.toContain("<BackLink");
   });
 });

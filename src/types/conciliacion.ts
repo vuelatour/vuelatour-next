@@ -70,6 +70,10 @@ export type HojaBalanceGeneral =
   | "otros_gastos"
   | "repartidos"
   | "inventario"
+  // Cargo de una salida de bodega desde que la tienda (Air Shop) lleva su
+  // propio balance (10-dic-2026, API 0.0.160): el general ya no trae la hoja
+  // «inventario» y el cargo se ve en «refacciones».
+  | "refacciones"
   // PERMISO marcado «Pago de AFAC» (16-oct-2026, API 0.0.89, invariante 90,
   // regla R2b de la ubicación): vive en el bloque «AFAC DEL PERIODO».
   | "otros_movimientos";

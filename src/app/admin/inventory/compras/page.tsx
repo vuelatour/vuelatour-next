@@ -112,8 +112,10 @@ export default async function ComprasPage({
           desde el menú; el inventario (existencias y salidas) es la otra. */}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <p className="text-sm text-muted-foreground">Tienda</p>
-          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Compras de la tienda</h1>
+          {/* El marco de Air Shop ya dice el nombre del módulo (10-dic-2026):
+              aquí solo la pantalla, con la misma palabra del menú. */}
+          <p className="text-sm text-muted-foreground">Lo que la tienda compra</p>
+          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Compras</h1>
           <p className="text-sm text-muted-foreground mt-1" data-ayuda-pantalla>
             {AYUDA_PANTALLA_COMPRAS_TIENDA}{" "}
             <Link

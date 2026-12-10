@@ -15,7 +15,12 @@
  *
  * «Balance general VuelaTour» sigue existiendo como NOMBRE DE LIBRO/CONCEPTO
  * (etiquetas de categorías, Dinero, ingresos, cotizaciones): eso no cambia.
+ *
+ * 10-dic-2026 (API 0.0.159): la tienda es OTRO negocio (Air Shop). El libro
+ * ya no trae la hoja del inventario de bodega ni la utilidad de la tienda,
+ * así que los textos dejan de prometerlas y dicen dónde está ahora.
  */
+import { NOMBRE_TIENDA } from "@/lib/admin/tienda";
 
 /** Libros que el API acepta en `?modo=` (cualquier otro ⇒ 400). */
 export type ModoBalanceVuelaTour = "mensual" | "general";
@@ -71,10 +76,8 @@ interface TextosLibroBalance {
 const TEXTOS_LIBRO: Record<ModoBalanceOfrecido, TextosLibroBalance> = {
   mensual: {
     nombre: "Balance mensual",
-    resumen:
-      "El libro de siempre: resumen por avión, vuelos con desglose, cobranza, gastos, bodega y socios.",
-    detalle:
-      "el libro completo de siempre — resumen por avión, hoja de vuelos (reporte de horas) con el desglose de operación, piloto, otros y permiso AFAC, otros movimientos, cobranza, otros gastos de la empresa, repartidos a aviones, inventario de bodega, balance por avión con sus socios y pendientes de captura.",
+    resumen: `El libro de siempre: resumen por avión, vuelos con desglose, cobranza, gastos y socios. La tienda (${NOMBRE_TIENDA}) va aparte.`,
+    detalle: `el libro completo de siempre — resumen por avión, hoja de vuelos (reporte de horas) con el desglose de operación, piloto, otros y permiso AFAC, otros movimientos, cobranza, otros gastos de la empresa, repartidos a aviones, balance por avión con sus socios y pendientes de captura. La bodega y la utilidad de la tienda ya no van aquí: ${NOMBRE_TIENDA} lleva su propio balance.`,
     etiqueta: "Descargar balance mensual (Excel)",
   },
 };

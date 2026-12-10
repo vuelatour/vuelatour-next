@@ -236,6 +236,8 @@ describe("en qué hoja del Excel del balance está (pedido del cliente, 15-oct-2
       otros_gastos: "otros gastos",
       repartidos: "repartidos a aviones",
       inventario: "inventario",
+      // Cargo de bodega con la tienda aparte (10-dic-2026, API 0.0.160).
+      refacciones: "refacciones",
       // PERMISO marcado «Pago de AFAC» (16-oct-2026, API 0.0.89, R2b).
       otros_movimientos: "otros movimientos",
     });

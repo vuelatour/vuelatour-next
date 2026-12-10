@@ -7,7 +7,9 @@ import type {
   InventarioUbicacion,
   MovimientoEliminado,
   MovimientoListResponse,
+  TiendaBalance,
   TiendaResumen,
+  TiendaVentas,
 } from "@/types/inventory";
 
 export interface ListInventarioQuery {
@@ -192,6 +194,31 @@ export async function getTiendaResumen(
     }
     return null;
   }
+}
+
+/**
+ * BALANCE DE AIR SHOP (`GET /v1/inventory/tienda/balance`, 10-dic-2026, API
+ * 0.0.159): ventas, costo, gastos propios y resultado de la tienda, ya
+ * calculados por el API. Sin fechas = todo el historial. LANZA si falla: es
+ * la llamada PRINCIPAL de su pantalla (se envuelve con `principal()`); una
+ * sola llamada por pantalla.
+ */
+export function getTiendaBalance(query: { desde?: string; hasta?: string } = {}) {
+  return apiServer<TiendaBalance>("/v1/inventory/tienda/balance", {
+    searchParams: query as Record<string, string | undefined>,
+    cache: "no-store",
+  });
+}
+
+/**
+ * VENTAS DE AIR SHOP (`GET /v1/inventory/tienda/ventas`): cada cargo de
+ * bodega a un avión, con sus totales. LANZA si falla (llamada principal).
+ */
+export function getTiendaVentas(query: { desde?: string; hasta?: string } = {}) {
+  return apiServer<TiendaVentas>("/v1/inventory/tienda/ventas", {
+    searchParams: query as Record<string, string | undefined>,
+    cache: "no-store",
+  });
 }
 
 /**

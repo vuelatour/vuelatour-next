@@ -54,20 +54,25 @@ import {
 } from "@/lib/admin/gasto-acciones";
 import {
   BOTON_CONFIRMAR_MOVER_A_TIENDA,
+  ETIQUETA_ABRIR_VERIFICAR,
   ETIQUETA_MOVER_A_TIENDA,
   ETIQUETA_VER_EN_TIENDA,
-  HREF_TIENDA_POR_CONVERTIR,
+  HREF_GASTOS_DE_TIENDA,
+  OPCIONES_DESTINO_EN_TIENDA,
+  PREGUNTA_DESTINO_EN_TIENDA,
   TEXTO_COMO_REGRESAR_DE_TIENDA,
+  TEXTO_FALTA_ELEGIR_DESTINO,
   TEXTO_MOVER_A_TIENDA_FALLO,
   TEXTO_MOVIENDO_A_TIENDA,
   TEXTO_QUE_PASA_AL_MOVER,
   TITULO_MOVER_A_TIENDA,
   TOAST_MOVIDO_A_TIENDA,
-  TOAST_MOVIDO_A_TIENDA_DETALLE,
+  detalleMovidoATienda,
   puedeMoverATiendaRol,
   puedeMoverseATienda,
   resumenGastoAMover,
   textoDineroAlMover,
+  type DestinoEnTienda,
 } from "@/lib/admin/mover-a-tienda";
 import { fmtMonto } from "@/lib/format";
 import type { Gasto } from "@/types/expenses";
@@ -86,7 +91,7 @@ interface ExpenseActionsProps {
    */
   rol?: string | null;
   /**
-   * «Mover a la tienda» (5-dic-2026): solo la pantalla Gastos la enciende. Es
+   * «Mover a Air Shop» (5-dic-2026): solo la pantalla Gastos la enciende. Es
    * ahí donde la oficina separa lo que es de la tienda; el detalle del vuelo,
    * la caja chica y Combustibles no la ofrecen.
    */
@@ -108,6 +113,9 @@ export function ExpenseActions({
   const [openCrearCompra, setOpenCrearCompra] = useState(false);
   const [openLigarCompra, setOpenLigarCompra] = useState(false);
   const [openMoverTienda, setOpenMoverTienda] = useState(false);
+  // Lo que la oficina contesta al mover: mercancía para vender o gasto de la
+  // tienda. Sin respuesta no se mueve (de eso depende si resta en la tienda).
+  const [destinoTienda, setDestinoTienda] = useState<DestinoEnTienda | null>(null);
   // «Marcar pagado» (19-oct-2026, API 0.0.95): solo si el API dice que el
   // gasto sigue por pagar (`estado_pago` ≠ PAGADO; sin la llave, nada) y el
   // rol puede hacer el PATCH (SOCIO/ANALISTA recibirían 403: revisión P19).
@@ -121,7 +129,7 @@ export function ExpenseActions({
   // Misma regla que la casilla "Unir en compra" (fuente única en types/compras).
   const compraPosible = !enCompra && esCategoriaCompra(gasto.categoria);
   const puedeEliminar = puedeEliminarGasto(rol);
-  // «Mover a la tienda»: reglas PURAS en `lib/admin/mover-a-tienda.ts`.
+  // «Mover a Air Shop»: reglas PURAS en `lib/admin/mover-a-tienda.ts`.
   const movibleATienda = conMoverATienda && puedeMoverATiendaRol(rol) && puedeMoverseATienda(gasto);
   const dineroAlMover = textoDineroAlMover(gasto);
   const puedeVistoBueno = puedeDarVistoBuenoGasto(rol);
@@ -157,15 +165,27 @@ export function ExpenseActions({
     });
   };
 
-  /** Marca el gasto como de la tienda: sale de Gastos y aparece en Compras de la tienda. */
+  /** Abre el diálogo SIN respuesta: cada apertura se contesta de nuevo. */
+  const abrirMoverATienda = () => {
+    setDestinoTienda(null);
+    setOpenMoverTienda(true);
+  };
+
+  /**
+   * Pasa el gasto a la tienda: sale de Gastos y aparece en Air Shop → Gastos.
+   * Una sola llamada: el API cambia el negocio y la categoría juntos o no
+   * cambia nada. Si rechaza, el diálogo sigue abierto con su texto.
+   */
   const moverATienda = () => {
+    const destino = destinoTienda;
+    if (!destino) return;
     startTransition(async () => {
-      const r = await moverGastoATiendaAction(gasto.id, { if_updated_at: gasto.updated_at });
+      const r = await moverGastoATiendaAction(gasto.id, { destino, categoriaActual: gasto.categoria });
       if (r.ok) {
         setOpenMoverTienda(false);
         toast.success(TOAST_MOVIDO_A_TIENDA, {
-          description: TOAST_MOVIDO_A_TIENDA_DETALLE,
-          action: { label: ETIQUETA_VER_EN_TIENDA, onClick: () => router.push(HREF_TIENDA_POR_CONVERTIR) },
+          description: detalleMovidoATienda(destino),
+          action: { label: ETIQUETA_VER_EN_TIENDA, onClick: () => router.push(HREF_GASTOS_DE_TIENDA) },
         });
       } else if (toastMesCerradoSiAplica(r)) {
         setOpenMoverTienda(false);
@@ -239,7 +259,7 @@ export function ExpenseActions({
           )}
           {movibleATienda && (
             <DropdownMenuItem
-              onClick={() => setOpenMoverTienda(true)}
+              onClick={abrirMoverATienda}
               className="cursor-pointer gap-2"
               data-mover-a-tienda={gasto.id}
             >
@@ -316,31 +336,82 @@ export function ExpenseActions({
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>{TITULO_MOVER_A_TIENDA}</AlertDialogTitle>
-              <AlertDialogDescription render={<div />} className="space-y-2">
+              <AlertDialogDescription render={<div />} className="space-y-3">
                 <p className="font-medium text-foreground">
                   {resumenGastoAMover(gasto, fmtMonto(gasto.monto, gasto.moneda))}
                 </p>
-                <p>{TEXTO_QUE_PASA_AL_MOVER}</p>
-                <p
-                  data-aviso-dinero={dineroAlMover.aviso ? "1" : "0"}
-                  className={dineroAlMover.aviso ? "text-amber-700 dark:text-amber-400" : undefined}
-                >
-                  {dineroAlMover.texto}
-                </p>
-                <p>{TEXTO_COMO_REGRESAR_DE_TIENDA}</p>
+                {dineroAlMover.bloquea ? (
+                  // Con avión o vuelo NO se mueve: se dice por qué y cómo quitárselo.
+                  <p data-aviso-dinero="1" className="text-amber-700 dark:text-amber-400">
+                    {dineroAlMover.texto}
+                  </p>
+                ) : (
+                  <>
+                    <p>{TEXTO_QUE_PASA_AL_MOVER}</p>
+                    {/* De la respuesta depende si resta al resultado de la tienda. */}
+                    <fieldset className="space-y-2" data-destino-tienda={destinoTienda ?? ""}>
+                      <legend className="pb-1 text-sm font-medium text-foreground">
+                        {PREGUNTA_DESTINO_EN_TIENDA}
+                      </legend>
+                      {OPCIONES_DESTINO_EN_TIENDA.map((o) => (
+                        <label
+                          key={o.value}
+                          className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-left text-sm transition-colors ${
+                            destinoTienda === o.value
+                              ? "border-brand-500 bg-brand-500/10"
+                              : "border-border hover:bg-muted/50"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name={`destino-tienda-${gasto.id}`}
+                            value={o.value}
+                            checked={destinoTienda === o.value}
+                            onChange={() => setDestinoTienda(o.value)}
+                            disabled={pending}
+                            className="mt-0.5 h-4 w-4 cursor-pointer accent-brand-600"
+                          />
+                          <span>
+                            <span className="font-medium text-foreground">{o.titulo}</span>
+                            <span className="block text-xs text-muted-foreground">{o.detalle}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </fieldset>
+                    {destinoTienda == null && (
+                      <p className="text-xs" data-falta-destino>
+                        {TEXTO_FALTA_ELEGIR_DESTINO}
+                      </p>
+                    )}
+                    <p className="text-xs">{TEXTO_COMO_REGRESAR_DE_TIENDA}</p>
+                  </>
+                )}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={pending}>Cancelar</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={(e) => {
-                  e.preventDefault();
-                  moverATienda();
-                }}
-                disabled={pending}
-              >
-                {pending ? TEXTO_MOVIENDO_A_TIENDA : BOTON_CONFIRMAR_MOVER_A_TIENDA}
-              </AlertDialogAction>
+              <AlertDialogCancel disabled={pending}>{dineroAlMover.bloquea ? "Cerrar" : "Cancelar"}</AlertDialogCancel>
+              {dineroAlMover.bloquea ? (
+                <AlertDialogAction
+                  data-mover-abre-edicion={gasto.id}
+                  onClick={() => {
+                    setOpenMoverTienda(false);
+                    setOpenEdit(true);
+                  }}
+                >
+                  {ETIQUETA_ABRIR_VERIFICAR}
+                </AlertDialogAction>
+              ) : (
+                <AlertDialogAction
+                  data-mover-confirma={gasto.id}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    moverATienda();
+                  }}
+                  disabled={pending || destinoTienda == null}
+                >
+                  {pending ? TEXTO_MOVIENDO_A_TIENDA : BOTON_CONFIRMAR_MOVER_A_TIENDA}
+                </AlertDialogAction>
+              )}
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

@@ -39,7 +39,14 @@ import {
   type ResultadoSubidaFacturas,
 } from "@/lib/admin/facturas-gasto";
 import { cuerpoMarcarPagado, validarMarcarPagado } from "@/lib/admin/gasto-por-pagar";
-import { TEXTO_MOVER_A_TIENDA_FALLO, cuerpoMoverATienda } from "@/lib/admin/mover-a-tienda";
+import {
+  TEXTO_FALTA_ELEGIR_DESTINO,
+  TEXTO_MOVER_A_TIENDA_FALLO,
+  cuerpoMoverATienda,
+  esDestinoEnTienda,
+  type DestinoEnTienda,
+} from "@/lib/admin/mover-a-tienda";
+import { RUTA_TIENDA } from "@/lib/admin/tienda";
 import {
   cuerpoCuentaRapida,
   erroresCuentaRapida,
@@ -1397,26 +1404,32 @@ export async function marcarPagadoGastoAction(
 }
 
 /**
- * «Mover a la tienda» (5-dic-2026, pedido de Dirección): marca el gasto como
- * de la tienda. Es la reclasificación de siempre — `PATCH /v1/expenses/:id`
- * con SOLO la categoría (`cuerpoMoverATienda`) y el control de versión —, así
- * que el API aplica sus candados (mes cerrado, gasto repartido, 409
- * `CONFLICTO_VERSION`…) y su mensaje se pinta tal cual. Nunca lanza. En el
- * éxito revalida lo de «Verificar / editar» y Compras de la tienda, que es
- * donde el gasto aparece ahora.
+ * «Mover a Air Shop» (5-dic-2026, pedido de Dirección; 10-dic-2026 la tienda
+ * es otro negocio). UNA sola llamada (API 0.0.160): `PATCH
+ * /v1/expenses/:id/unidad { unidad_negocio: 'TIENDA', categoria }`. La
+ * categoría sale de lo que la oficina contestó en el diálogo
+ * (`cuerpoMoverATienda`): mercancía para vender ⇒ `REFACCION`; gasto de la
+ * tienda ⇒ su categoría si la tienda la usa, si no «Otro». El API cambia
+ * unidad y categoría juntas o no cambia nada (mes cerrado, gasto con avión o
+ * vuelo, repartido entre aviones, pago de una compra: su texto se pinta tal
+ * cual). Nunca lanza. En el éxito revalida Gastos y TODO el módulo de la
+ * tienda.
  */
 export async function moverGastoATiendaAction(
   id: string,
-  input: { if_updated_at?: string | null } = {},
+  input: { destino: DestinoEnTienda; categoriaActual: string | null | undefined },
 ): Promise<ActionResult<Gasto>> {
   if (!esUuid(id)) return { ok: false, error: "Gasto inválido.", code: "ENTRADA_INVALIDA", status: 400 };
+  if (!esDestinoEnTienda(input?.destino)) {
+    return { ok: false, error: TEXTO_FALTA_ELEGIR_DESTINO, code: "ENTRADA_INVALIDA", status: 400 };
+  }
   try {
-    const updated = await apiServer<Gasto>(`/v1/expenses/${id}`, {
+    const updated = await apiServer<Gasto>(`/v1/expenses/${id}/unidad`, {
       method: "PATCH",
-      body: cuerpoMoverATienda(input.if_updated_at),
+      body: cuerpoMoverATienda(input.destino, input.categoriaActual),
     });
     revalidarVerificacion();
-    revalidatePath("/admin/inventory/compras");
+    revalidatePath(RUTA_TIENDA, "layout");
     return { ok: true, data: updated };
   } catch (err) {
     if (isApiError(err)) return failConCodigo<Gasto>(err);

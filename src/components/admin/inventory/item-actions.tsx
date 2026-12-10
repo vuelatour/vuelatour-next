@@ -28,6 +28,7 @@ import { deleteItemAction } from "@/app/admin/inventory/actions";
 import { ItemFormDialog } from "./item-form-dialog";
 import { MovimientoDialog } from "./movimiento-dialog";
 import { tieneCostoVigenteDe } from "@/lib/admin/inventario-entrada-inicial";
+import { ETIQUETA_VENDER_A_AVION_MENU } from "@/lib/admin/tienda-dinero";
 import type { InventarioItem, InventarioUbicacion } from "@/types/inventory";
 
 interface ItemActionsProps {
@@ -83,7 +84,7 @@ export function ItemActions({
           {item.activo && (
             <DropdownMenuItem onClick={() => setOpenSalida(true)} className="cursor-pointer gap-2">
               <PaperAirplaneIcon className="h-4 w-4" />
-              Registrar salida (cargar a avión)
+              {ETIQUETA_VENDER_A_AVION_MENU}
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={() => setOpenEdit(true)} className="cursor-pointer gap-2">

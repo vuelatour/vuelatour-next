@@ -101,6 +101,51 @@ describe("listGastos · sin_compras / solo_compras (6-nov-2026, API 0.0.122)", (
   });
 });
 
+describe("listGastos · unidad (10-dic-2026, API 0.0.159: la tienda es otro negocio)", () => {
+  it("`unidad=VUELATOUR` viaja junto a los filtros de siempre", async () => {
+    apiServer.mockResolvedValueOnce({ data: [fila(1)], count: 1 });
+    await listGastos({ unidad: "VUELATOUR", sin_compras: true, sin_refacciones: true, excluir_categoria: "NOMINA" });
+    expect(apiServer).toHaveBeenCalledTimes(1);
+    expect(apiServer.mock.calls[0][1].searchParams).toMatchObject({
+      unidad: "VUELATOUR",
+      sin_compras: true,
+      sin_refacciones: true,
+      excluir_categoria: "NOMINA",
+    });
+  });
+
+  it("API previo con `VUELATOUR`: el 400 del campo ⇒ relee SIN él (lista más amplia, válida) y conserva lo demás", async () => {
+    apiServer.mockRejectedValueOnce(sinCampoEnApi("unidad"));
+    apiServer.mockResolvedValueOnce({ data: [fila(1)], count: 1 });
+    const r = await listGastos({ unidad: "VUELATOUR", sin_compras: true, desde: "2026-12-01" });
+    expect(apiServer).toHaveBeenCalledTimes(2);
+    const segunda = apiServer.mock.calls[1][1].searchParams;
+    expect(segunda).not.toHaveProperty("unidad");
+    expect(segunda).toMatchObject({ sin_compras: true, desde: "2026-12-01" });
+    expect(r.data).toEqual([fila(1)]);
+  });
+
+  it("`unidad=TIENDA` NO se tolera: el 400 sube con UNA llamada (releer traería los gastos de VuelaTour como de la tienda)", async () => {
+    apiServer.mockRejectedValueOnce(sinCampoEnApi("unidad"));
+    await expect(listGastos({ unidad: "TIENDA", desde: "2026-12-01" })).rejects.toBeInstanceOf(ApiError);
+    expect(apiServer).toHaveBeenCalledTimes(1);
+    // Tampoco en el lector sin tope que usan Air Shop → Gastos y Bancos.
+    apiServer.mockReset();
+    apiServer.mockRejectedValueOnce(sinCampoEnApi("unidad"));
+    await expect(listGastosAll({ unidad: "TIENDA" })).rejects.toBeInstanceOf(ApiError);
+    expect(apiServer).toHaveBeenCalledTimes(1);
+  });
+
+  it("`listGastosAll` con `TIENDA` manda la unidad en TODAS las páginas (jamás un corte mudo)", async () => {
+    apiServer.mockResolvedValueOnce({ data: Array.from({ length: 200 }, (_, i) => fila(i)), count: 201 });
+    apiServer.mockResolvedValueOnce({ data: [fila(200)], count: 201 });
+    const r = await listGastosAll({ unidad: "TIENDA", desde: "2026-12-01", hasta: "2026-12-31" });
+    expect(r.data).toHaveLength(201);
+    expect(apiServer.mock.calls[0][1].searchParams).toMatchObject({ unidad: "TIENDA", offset: 0, limit: 200 });
+    expect(apiServer.mock.calls[1][1].searchParams).toMatchObject({ unidad: "TIENDA", offset: 200, desde: "2026-12-01" });
+  });
+});
+
 describe("listGastosAll · anti-cap con API previo", () => {
   it("las páginas siguientes repiten la consulta que FUNCIONÓ (sin el campo)", async () => {
     apiServer.mockRejectedValueOnce(sinCampoEnApi());

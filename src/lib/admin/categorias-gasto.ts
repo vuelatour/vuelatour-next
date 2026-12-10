@@ -1,4 +1,5 @@
 import { fmtUsd } from "@/lib/format";
+import { NOMBRE_COMPRAS_TIENDA } from "@/lib/admin/tienda";
 
 /**
  * FUENTE ÚNICA de etiquetas es-MX para las categorías de gasto del API.
@@ -242,9 +243,8 @@ export const CATEGORIAS_CAPTURA_GASTO_NUEVO: readonly string[] = CATEGORIAS_CAPT
 export const CATEGORIAS_EDICION_GASTO: readonly string[] = CATEGORIAS_CAPTURA_GASTO_NUEVO.flatMap((c) =>
   c === "GAS" ? [c, "ATERRIZAJE"] : [c],
 );
-export const TEXTO_REFACCION_EN_TIENDA =
-  "¿Es una refacción? Se registra en Compras de la tienda (Compra directa), no aquí.";
-export const ETIQUETA_IR_A_COMPRAS_TIENDA = "Ir a Compras de la tienda ›";
+export const TEXTO_REFACCION_EN_TIENDA = `¿Es una refacción? Se registra en ${NOMBRE_COMPRAS_TIENDA} (Compra directa), no aquí.`;
+export const ETIQUETA_IR_A_COMPRAS_TIENDA = `Ir a ${NOMBRE_COMPRAS_TIENDA} ›`;
 export const HREF_COMPRAS_TIENDA = "/admin/inventory/compras";
 
 /**

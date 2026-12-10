@@ -81,7 +81,13 @@ const ESTATICAS: Record<string, string> = {
   "ingresos/page.tsx": "TITULOS_SECCION.ingresos",
   "inventory/[id]/page.tsx": "TITULOS_DETALLE.producto",
   "inventory/compras/[id]/page.tsx": "TITULOS_DETALLE.compra",
-  "inventory/page.tsx": "TITULOS_SECCION.inventario",
+  // Módulo «Air Shop» (10-dic-2026): la pestaña dice de quién es la pantalla
+  // («Gastos · Air Shop»), porque «Gastos» a secas es la de VuelaTour.
+  "inventory/balance/page.tsx": "TITULOS_TIENDA.balance",
+  "inventory/bancos/page.tsx": "TITULOS_TIENDA.bancos",
+  "inventory/gastos/page.tsx": "TITULOS_TIENDA.gastos",
+  "inventory/page.tsx": "TITULOS_TIENDA.inventario",
+  "inventory/ventas/page.tsx": "TITULOS_TIENDA.ventas",
   "issuing-entities/page.tsx": "TITULOS_SECCION.entidadesFiscales",
   "multas/page.tsx": "TITULOS_SECCION.multas",
   "nomina/page.tsx": "TITULOS_SECCION.nomina",

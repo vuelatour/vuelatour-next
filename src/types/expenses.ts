@@ -68,6 +68,12 @@ export interface Gasto {
   compra_rol?: CompraRol | null;
   compra?: CompraRef | null;
   aeronave_id: string | null;
+  /** ADITIVO (10-dic-2026, API 0.0.159, invariante 153 del API): de quién es
+   *  el dinero. `TIENDA` = salió por Air Shop (pagos de sus compras y sus
+   *  gastos propios; nunca lleva avión ni vuelo); `VUELATOUR` = todo lo demás.
+   *  Ausente = API previo. Se cambia SOLO con `PATCH /v1/expenses/:id/unidad`.
+   *  Leerlo SIEMPRE vía `@/lib/admin/tienda-gastos`. */
+  unidad_negocio?: "VUELATOUR" | "TIENDA" | null;
   usuario_captura_id: string | null;
   categoria: string;
   /** TOTAL PAGADO (ticket + propina): lo que llega al banco. Fuente única

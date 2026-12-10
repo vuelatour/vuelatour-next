@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { filterNavGroupsForRole, itemNavActivo } from "@/lib/admin/nav-items";
+import { CLASE_MODULO_TIENDA, TONO_TIENDA } from "@/lib/admin/tienda";
 import { useConteoPorFacturar } from "@/hooks/use-conteo-por-facturar";
 import type { PermisosMe, Rol } from "@/types/me";
 
@@ -33,8 +34,20 @@ export function SidebarNav({ rol, permisos, onNavigate }: SidebarNavProps) {
   return (
     <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
       {groups.map((group) => (
-        <div key={group.label} className="space-y-1">
-          <p className="px-3 mb-2 text-[10px] uppercase tracking-wider text-navy-400 font-semibold">
+        // Grupo con tono (hoy solo «Air Shop»): lleva el ámbito de color de
+        // la tienda, así su título y su ítem activo salen en violeta con las
+        // MISMAS clases `brand-*` del resto del menú (sin color a mano).
+        <div
+          key={group.label}
+          className={cn("space-y-1", group.tono === TONO_TIENDA && CLASE_MODULO_TIENDA)}
+          data-tono={group.tono}
+        >
+          <p
+            className={cn(
+              "px-3 mb-2 text-[10px] uppercase tracking-wider font-semibold",
+              group.tono ? "text-brand-400" : "text-navy-400",
+            )}
+          >
             {group.label}
           </p>
           {group.items.map((item) => {

@@ -15,6 +15,7 @@ import { etiquetaRol } from "@/lib/admin/roles";
 import { getDashboardOperativo } from "@/lib/api/dashboards-server";
 import { getFleetUpcoming } from "@/lib/api/engineering-server";
 import { filterNavGroupsForRole } from "@/lib/admin/nav-items";
+import { CLASE_MODULO_TIENDA, TONO_TIENDA } from "@/lib/admin/tienda";
 import { VerDocumentoButton } from "@/components/admin/expirations/ver-documento-button";
 import type { DashboardOperativo } from "@/types/dashboards";
 import type { FleetUpcoming } from "@/types/engineering";
@@ -141,8 +142,20 @@ export default async function AdminDashboardPage() {
       )}
 
       {grupos.map((g) => (
-        <div key={g.label} className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        // El grupo con tono («Air Shop») lleva el ámbito de color de la tienda:
+        // su título y el realce de sus tarjetas salen en violeta, como en el menú.
+        <div
+          key={g.label}
+          className={g.tono === TONO_TIENDA ? `space-y-2 ${CLASE_MODULO_TIENDA}` : "space-y-2"}
+          data-tono={g.tono}
+        >
+          <p
+            className={
+              g.tono
+                ? "text-xs font-semibold uppercase tracking-wide text-brand-400"
+                : "text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+            }
+          >
             {g.label}
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

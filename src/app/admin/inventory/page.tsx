@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { TITULOS_SECCION } from "@/lib/admin/titulos-pestana";
+import { TITULOS_TIENDA } from "@/lib/admin/titulos-pestana";
 import Link from "next/link";
 import {
   ArchiveBoxIcon,
@@ -50,7 +50,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: TITULOS_SECCION.inventario };
+export const metadata: Metadata = { title: TITULOS_TIENDA.inventario };
 
 export default async function InventoryPage({
   searchParams,
@@ -188,7 +188,9 @@ export default async function InventoryPage({
         <div>
           <p className="text-sm text-muted-foreground">Bodega</p>
           {/* DOS pantallas (6-nov-2026, pedido del dueño): aquí la bodega;
-              las compras y sus gastos, en «Compras de la tienda». */}
+              las compras y sus pagos, en «Compras». Desde el 10-dic-2026 las
+              dos viven dentro del marco de Air Shop (`inventory/layout.tsx`),
+              que ya dice el nombre del módulo: aquí solo el de la pantalla. */}
           <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Inventario</h1>
           {/* Con la bodega sin cargar NO se pinta ni un número: "0 ítems ·
               valorizado $0.00" se leería como bodega vacía. */}
@@ -202,7 +204,7 @@ export default async function InventoryPage({
               <span title={tieneUsdSinTc(valorizado) ? TITULO_VALOR_SIN_TC : undefined}>
                 {textoValorizadoConTc(valorizado, { tcHoy: tc_hoy?.tc ?? null, reglaCosto: regla_costo })}
               </span>
-              . El consumo se carga al avión al registrar la salida.
+              . Lo que se le vende a un avión se le carga al registrar la venta.
             </p>
           )}
           <p className="text-xs text-muted-foreground/80 mt-1">
@@ -215,7 +217,7 @@ export default async function InventoryPage({
               className="underline underline-offset-2 hover:text-foreground"
               data-enlace-compras-tienda
             >
-              Compras y gastos de la tienda ›
+              Ir a Compras ›
             </Link>
           </p>
           {/* Por qué el valorizado en pesos puede verse en cero: casi toda la
@@ -226,10 +228,11 @@ export default async function InventoryPage({
         </div>
         <div className="flex gap-2 flex-wrap">
           {/* «Compra directa», «Registrar compra» e «Importar PDF» viven en
-              «Compras de la tienda» (6-nov-2026). Los exports Valorizado/Cardex
-              se retiraron de aquí: el reporte de inventario vive en el Balance
-              general VuelaTour (hoja Inventario); el cardex por ítem sigue en el
-              detalle ("Cardex (Excel)"). */}
+              «Compras» (6-nov-2026). Los exports Valorizado/Cardex se retiraron
+              de aquí; desde el 10-dic-2026 el reporte de la tienda es el Excel
+              de Air Shop → Balance (el Balance general de VuelaTour ya no trae
+              la hoja Inventario); el cardex por ítem sigue en el detalle
+              ("Cardex (Excel)"). */}
           {puedeAltaMasiva && <ItemBulkUploadDialog />}
           <ItemCreateButton
             categorias={categorias}

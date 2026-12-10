@@ -47,17 +47,22 @@
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-heading: var(--font-inter), system-ui, sans-serif;
 
-  /* ============ Vuelatour brand palette (rojo logo) ============ */
-  --color-brand-50:  #fef2f2;
-  --color-brand-100: #fee2e2;
-  --color-brand-200: #fecaca;
-  --color-brand-300: #fca5a5;
-  --color-brand-400: #f87171;
-  --color-brand-500: #e63946;
-  --color-brand-600: #dc2626;
-  --color-brand-700: #b91c1c;
-  --color-brand-800: #991b1b;
-  --color-brand-900: #7f1d1d;
+  /* ============ Vuelatour brand palette ============
+     Cada tono APUNTA a su variable `--brand-*` (10-dic-2026): con `@theme
+     inline` un hex aquí quedaría incrustado en cada utilidad (`bg-brand-600`
+     compilaba a `#dc2626`) y ningún contenedor podría cambiarlo. Los valores
+     —el rojo del logo— viven en `:root`, IGUALES a los de siempre; el módulo
+     Air Shop los re-declara en violeta dentro de su ámbito (más abajo). */
+  --color-brand-50:  var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
 
   /* ============ Vuelatour navy palette (secundario + dark mode) ============ */
   --color-navy-50:  #f0f4f8;
@@ -75,6 +80,18 @@
 
 /* ============ Light mode (público / login) ============ */
 :root {
+  /* Paleta de marca: el rojo del logo (los mismos diez hex de siempre). Valen
+     en claro y en oscuro; solo el ámbito de Air Shop los cambia. */
+  --brand-50:  #fef2f2;
+  --brand-100: #fee2e2;
+  --brand-200: #fecaca;
+  --brand-300: #fca5a5;
+  --brand-400: #f87171;
+  --brand-500: #e63946;
+  --brand-600: #dc2626;
+  --brand-700: #b91c1c;
+  --brand-800: #991b1b;
+  --brand-900: #7f1d1d;
   --background: #fafafa;
   --foreground: #1d1d1d;
   --card: #ffffff;
@@ -179,6 +196,48 @@
   --fila-activa: color-mix(in srgb, var(--ring) 8%, transparent);
 }
 
+/* ============ Air Shop (módulo de la tienda): otro color ============
+   Pedido del cliente (10-dic-2026): «hacer el módulo con otro color para dar
+   a entender que eso de la tienda solo es de la tienda». Dentro de este
+   ámbito la paleta de marca y los tokens de acento son VIOLETA; fuera de él
+   nada cambia (las variables de `:root` y `.dark` son las de siempre).
+   Dos puertas al mismo ámbito (nombres en `lib/admin/tienda.ts`):
+   (1) `.modulo-tienda`: el marco de `/admin/inventory/**` y el grupo «Air
+       Shop» del menú;
+   (2) `html[data-modulo="tienda"] [data-base-ui-portal]`: los diálogos, menús
+       y listas viven en portales FUERA del marco; el atributo lo pone el
+       marco en <html> mientras se está dentro del módulo.
+   El admin siempre es oscuro: los contrastes se midieron sobre la card navy
+   (`lib/admin/__tests__/tienda-color.test.ts`): 600 con texto blanco 4.8:1 y
+   3.0:1 sobre la card (lo mismo que el rojo 600), 400 sobre la card 5.4:1 y
+   la marca de las tablas (--ring = 400) ≥ 3:1 contra la card, la activa y la
+   vecina con hover. Los tintes de las tablas se re-declaran aquí porque un
+   `var()` se resuelve donde se DECLARA: heredado de `.dark` seguiría rojo. */
+.modulo-tienda,
+html[data-modulo="tienda"] [data-base-ui-portal] {
+  --brand-50:  #f5f3ff;
+  --brand-100: #ede9fe;
+  --brand-200: #ddd6fe;
+  --brand-300: #c4b5fd;
+  --brand-400: #a78bfa;
+  --brand-500: #8b5cf6;
+  --brand-600: #854ef2;
+  --brand-700: #6d28d9;
+  --brand-800: #5b21b6;
+  --brand-900: #4c1d95;
+  --primary: #854ef2;
+  --primary-foreground: #ffffff;
+  --ring: #a78bfa;
+  --fila-activa: color-mix(in srgb, var(--ring) 14%, transparent);
+  --fila-activa-marca: var(--ring);
+  --sidebar-primary: #854ef2;
+  --sidebar-ring: #a78bfa;
+}
+/* El brillo del avioncito de carga es un rojo fijo: dentro del módulo, violeta. */
+.modulo-tienda .vt-loader-arc {
+  filter: drop-shadow(0 0 3px rgba(139, 92, 246, 0.45));
+}
+
 
 @layer base {
   * {
@@ -204,12 +263,14 @@
   h1, h2, h3, h4, h5, h6 {
     @apply font-semibold tracking-tight;
   }
+  /* `--brand-500` y no `--color-brand-500`: la de Tailwind se resuelve UNA vez
+     en :root (rojo) y se hereda ya resuelta; la de marca la cambia Air Shop. */
   ::selection {
-    background: var(--color-brand-500);
+    background: var(--brand-500);
     color: white;
   }
   *:focus-visible {
-    outline: 2px solid var(--color-brand-500);
+    outline: 2px solid var(--brand-500);
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -230,8 +291,8 @@
     @apply bg-card border border-border rounded-2xl transition-all duration-200;
   }
   .vt-card:hover {
-    border-color: color-mix(in oklab, var(--color-brand-500), transparent 60%);
-    box-shadow: 0 4px 20px color-mix(in oklab, var(--color-brand-500), transparent 90%);
+    border-color: color-mix(in oklab, var(--brand-500), transparent 60%);
+    box-shadow: 0 4px 20px color-mix(in oklab, var(--brand-500), transparent 90%);
   }
 
   /* Soft shadows */

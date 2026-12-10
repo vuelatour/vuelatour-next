@@ -39,12 +39,16 @@
  *  - Detalle de una persona: «Piloto · Juan Pérez» (la misma persona puede
  *    ser piloto, socio y tener caja chica: el tipo va primero).
  *  - Producto: su nombre primero, «Aceite 15W-50 · Inventario».
+ *  - Pantalla de Air Shop (10-dic-2026): la sección y DETRÁS el módulo,
+ *    «Gastos · Air Shop» (así no se confunde con «Gastos» de VuelaTour y lo
+ *    distintivo sigue yendo primero). El nombre sale de `./tienda`.
  */
 import { MESES_LARGOS_ES } from "@/lib/datetime";
 import { NOMBRE_LIBRO_VUELATOUR, type DestinoVistaBalance } from "./balance-vista";
 import type { FiltroConciliacion } from "./conciliacion-vista";
 import { folioTexto } from "./grupos-ui";
 import { ETIQUETA_TAB_INGRESOS, type TabIngresos } from "./ingresos-ui";
+import { NOMBRE_TIENDA } from "./tienda";
 import { esDiaValido } from "./url-params";
 
 // ═══════════════════════════════ Piezas ═══════════════════════════════
@@ -115,8 +119,14 @@ export const TITULOS_SECCION = {
   helices: "Hélices",
   ingenieria: "Ingeniería",
   vencimientos: "Vencimientos",
+  // Grupo «Air Shop» (10-dic-2026): las etiquetas son cortas porque el grupo
+  // ya dice de quién son; las pestañas del navegador usan `TITULOS_TIENDA`.
+  tiendaBalance: "Balance",
   inventario: "Inventario",
-  comprasTienda: "Compras de la tienda",
+  comprasTienda: "Compras",
+  tiendaVentas: "Ventas",
+  tiendaGastos: "Gastos",
+  tiendaBancos: "Bancos",
   multas: "Multas",
   rutas: "Rutas",
   clientes: "Clientes",
@@ -163,8 +173,12 @@ export const RUTA_SECCION: Readonly<Record<SeccionMenu, string>> = {
   helices: "/admin/propellers",
   ingenieria: "/admin/ingenieria",
   vencimientos: "/admin/expirations",
+  tiendaBalance: "/admin/inventory/balance",
   inventario: "/admin/inventory",
   comprasTienda: "/admin/inventory/compras",
+  tiendaVentas: "/admin/inventory/ventas",
+  tiendaGastos: "/admin/inventory/gastos",
+  tiendaBancos: "/admin/inventory/bancos",
   multas: "/admin/multas",
   rutas: "/admin/routes",
   clientes: "/admin/clients",
@@ -206,6 +220,21 @@ export const TITULOS_PAGINA = {
   grupoNuevo: "Nuevo grupo",
   iniciarSesion: "Iniciar sesión",
   errorSesion: "No se pudo iniciar sesión",
+} as const;
+
+/**
+ * Pestañas del navegador de las pantallas de AIR SHOP (10-dic-2026): la
+ * sección del menú y detrás el nombre del módulo — «Gastos · Air Shop»,
+ * «Balance · Air Shop». En el menú se llaman «Gastos», «Balance»… porque el
+ * grupo ya dice que son de la tienda; en la pestaña del navegador no hay
+ * grupo y «Gastos» a secas sería la pantalla de VuelaTour.
+ */
+export const TITULOS_TIENDA = {
+  balance: unirTitulo(TITULOS_SECCION.tiendaBalance, NOMBRE_TIENDA),
+  inventario: unirTitulo(TITULOS_SECCION.inventario, NOMBRE_TIENDA),
+  ventas: unirTitulo(TITULOS_SECCION.tiendaVentas, NOMBRE_TIENDA),
+  gastos: unirTitulo(TITULOS_SECCION.tiendaGastos, NOMBRE_TIENDA),
+  bancos: unirTitulo(TITULOS_SECCION.tiendaBancos, NOMBRE_TIENDA),
 } as const;
 
 // ═══════════════════════════════ Detalles ═══════════════════════════════
@@ -386,11 +415,11 @@ export const PESTANAS_COMPRAS: Readonly<Record<FiltroCompras, string>> = {
   todas: "Todas",
 };
 
-/** «Compras de la tienda · Por recibir» (default) · «… · Sin gasto» · «… · Completas» · «Compras de la tienda» (Todas). */
+/** «Compras · Por recibir · Air Shop» (default) · «Compras · Sin gasto · Air Shop» · «Compras · Completas · Air Shop» · «Compras · Air Shop» (Todas). */
 export function tituloCompras(filtro?: FiltroCompras | null): string {
-  return conPestana(
-    TITULOS_SECCION.comprasTienda,
-    filtro && filtro !== "todas" ? PESTANAS_COMPRAS[filtro] : null,
+  return unirTitulo(
+    conPestana(TITULOS_SECCION.comprasTienda, filtro && filtro !== "todas" ? PESTANAS_COMPRAS[filtro] : null),
+    NOMBRE_TIENDA,
   );
 }
 

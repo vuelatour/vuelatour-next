@@ -24,6 +24,7 @@ import { ajustarRangoAlInicio, type InicioOficial } from "./inicio-oficial";
 import { esCampoDesconocidoParaApi, sinCampos } from "@/lib/api/campo-opcional";
 import { CATEGORIA_NOMINA, RUTA_NOMINA, hrefMesNomina } from "@/lib/admin/nomina";
 import { ETIQUETA_FILTRO_PAGO, PARAM_POR_PAGAR, VACIO_POR_PAGAR, porPagarDeUrl } from "@/lib/admin/gasto-por-pagar";
+import { CAMPO_UNIDAD, ETIQUETA_MOVER_A_TIENDA, NOMBRE_TIENDA, UNIDAD_VUELATOUR } from "@/lib/admin/tienda";
 
 /**
  * Vista de GASTOS en UNA sola tabla (14-oct-2026). Pedido del cliente: «unir
@@ -170,7 +171,11 @@ export function queryBaseGastos(
     // LAS REFACCIONES VIVEN EN COMPRAS DE LA TIENDA (6-nov-2026, API 0.0.127,
     // invariante 123): también `sin_refacciones` (toda la categoría REFACCION
     // fuera de Gastos; en la vista enfocada se incluye, como las compras).
-    ...(opts.conCompras ? {} : { sin_compras: true, sin_refacciones: true }),
+    // LA TIENDA ES OTRO NEGOCIO (10-dic-2026, API 0.0.159, invariante 153 del
+    // API): además `unidad=VUELATOUR` — lo que salió por Air Shop (pagos de
+    // sus compras y sus gastos propios) vive en su módulo. En la vista
+    // enfocada NO viaja: el gasto buscado puede ser de la tienda.
+    ...(opts.conCompras ? {} : { sin_compras: true, sin_refacciones: true, unidad: UNIDAD_VUELATOUR }),
     aeronave_id: f.aeronave_id,
     categoria: f.categoria,
     medio_pago: f.medio,
@@ -214,6 +219,8 @@ export function queryExcelGastos(f: FiltrosGastos, hoy: string): Record<string, 
     // El Excel es el reporte del periodo: nunca enfocado ⇒ siempre sin compras.
     sin_compras: b.sin_compras ? "true" : undefined,
     sin_refacciones: b.sin_refacciones ? "true" : undefined,
+    // …y siempre SOLO lo de VuelaTour (lo de Air Shop tiene su propio Excel).
+    unidad: b.unidad,
     aeronave_id: b.aeronave_id,
     categoria: b.categoria,
     medio_pago: b.medio_pago,
@@ -245,11 +252,16 @@ export const CAMPO_EXCLUIR_CATEGORIA = "excluir_categoria";
 export const CAMPO_SIN_COMPRAS = "sin_compras";
 /** Nombre EXACTO del campo del DTO del API (`ListGastosQuery.sin_refacciones`, API 0.0.127). */
 export const CAMPO_SIN_REFACCIONES = "sin_refacciones";
-/** Los campos que un API previo no conoce (la descarga del Excel los suelta en el 400). */
+/**
+ * Los campos que un API previo no conoce (la descarga del Excel los suelta en
+ * el 400). `unidad` (API 0.0.159) entra porque Gastos SOLO manda `VUELATOUR`:
+ * sin él sale la lista de siempre, más amplia pero válida.
+ */
 export const CAMPOS_OPCIONALES_GASTOS: readonly string[] = [
   CAMPO_EXCLUIR_CATEGORIA,
   CAMPO_SIN_COMPRAS,
   CAMPO_SIN_REFACCIONES,
+  CAMPO_UNIDAD,
 ];
 
 // =============================================================================
@@ -264,7 +276,8 @@ export const CAMPOS_OPCIONALES_GASTOS: readonly string[] = [
  * `sin_compras=true` SIEMPRE (lista, contadores y Excel), salvo en una vista
  * ENFOCADA (`?gasto=` de Conciliación o `ids` del pre-cierre): ahí se
  * incluyen para que el gasto buscado aparezca. Los pagos de compras viven en
- * «Compras de la tienda» («Gastos de compras» y cada compra).
+ * Air Shop → Compras («Gastos de compras» y cada compra) y, desde el
+ * 10-dic-2026, también en Air Shop → Gastos.
  */
 export interface OpcionesQueryGastos {
   /** Vista enfocada: incluir los gastos de compras y las refacciones (lo de la tienda). */
@@ -274,9 +287,12 @@ export interface OpcionesQueryGastos {
 // LAS REFACCIONES VIVEN EN COMPRAS DE LA TIENDA (6-nov-2026, API 0.0.127):
 // la nota cubre las compras, sus gastos y las refacciones capturadas como
 // gasto (que ahora se convierten en compra desde la tienda).
-export const TITULO_COMPRAS_FUERA_DE_GASTOS = "Las refacciones se llevan en Compras de la tienda";
-export const DESCRIPCION_COMPRAS_FUERA_DE_GASTOS =
-  "Las compras de refacciones (mercancía, envío, aduana), sus gastos y las refacciones que se capturaron como gasto no salen aquí: viven en Compras de la tienda, y desde ahí se le cargan al avión. Sí cuentan en conciliación, balance y reportes. ¿Un gasto de aquí es de la tienda? Muévelo con ⋯ → «Mover a la tienda».";
+// LA TIENDA ES OTRO NEGOCIO (10-dic-2026): la nota nombra el módulo (Air
+// Shop) y deja de prometer que esos gastos cuentan en el balance de
+// VuelaTour — la tienda lleva el suyo. En Conciliación sí se ven: las cuentas
+// de banco son las mismas.
+export const TITULO_COMPRAS_FUERA_DE_GASTOS = `Lo de la tienda se lleva en ${NOMBRE_TIENDA}`;
+export const DESCRIPCION_COMPRAS_FUERA_DE_GASTOS = `Las compras de refacciones (mercancía, envío, aduana), los gastos de la tienda y las refacciones que se capturaron como gasto no salen aquí: se llevan en ${NOMBRE_TIENDA}, que tiene su propio balance, y desde ahí se le venden al avión. En Conciliación sí aparecen. ¿Un gasto de aquí es de la tienda? Muévelo con ⋯ → «${ETIQUETA_MOVER_A_TIENDA}».`;
 export const DESCRIPCION_COMPRAS_EN_VISTA_ENFOCADA =
   "En esta vista enfocada sí se incluyen los gastos de compras y las refacciones, para que el que buscas aparezca.";
 export const ETIQUETA_IR_A_COMPRAS = "Ir a Compras";

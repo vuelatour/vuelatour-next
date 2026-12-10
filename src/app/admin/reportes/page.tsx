@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { TITULOS_SECCION } from "@/lib/admin/titulos-pestana";
 import { Suspense } from "react";
+import Link from "next/link";
 import { LockClosedIcon } from "@heroicons/react/24/outline";
 import {
   Card,
@@ -41,6 +42,13 @@ import {
   TITULO_DETALLE_LIBROS,
   librosBalanceVuelaTour,
 } from "@/lib/admin/reportes-balance";
+import {
+  DETALLE_TIENDA_LLEVA_SU_BALANCE,
+  ETIQUETA_VER_BALANCE_TIENDA,
+  RUTAS_TIENDA,
+  TEXTO_TIENDA_LLEVA_SU_BALANCE,
+  puedeVerDineroTienda,
+} from "@/lib/admin/tienda";
 import {
   TEXTO_BALANCES_SIN_PERMISO,
   periodoDefaultVista,
@@ -254,6 +262,28 @@ export default async function ReportesPage({ searchParams }: PageProps) {
                       </li>
                     ))}
                   </ul>
+                )}
+                {/* LA TIENDA ES OTRO NEGOCIO (10-dic-2026, API 0.0.159): el
+                    libro ya no trae la utilidad ni el inventario de la
+                    tienda. Se dice aquí, junto al libro, y se enlaza su
+                    balance a quien puede verlo (el mismo filtro del menú). */}
+                {abreBalances && (
+                  <p
+                    data-aviso="tienda-aparte"
+                    className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
+                  >
+                    <span className="font-medium text-foreground/80">{`${TEXTO_TIENDA_LLEVA_SU_BALANCE}.`}</span>
+                    <span>{DETALLE_TIENDA_LLEVA_SU_BALANCE}</span>
+                    {puedeVerDineroTienda(rol) && (
+                      <Link
+                        href={RUTAS_TIENDA.balance}
+                        prefetch={false}
+                        className="underline underline-offset-2 hover:text-foreground"
+                      >
+                        {ETIQUETA_VER_BALANCE_TIENDA}
+                      </Link>
+                    )}
+                  </p>
                 )}
                 {/* Cierre de la FLOTA (23-oct-2026, API 0.0.104): chip
                     «Abierto · 0 de 7» / «Parcial · 3 de 7» / «Cerrado» y

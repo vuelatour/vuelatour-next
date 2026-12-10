@@ -85,8 +85,10 @@ describe("secciones = las etiquetas del menú (nav-items)", () => {
     expect(TITULOS_SECCION.gastos).toBe("Gastos");
     expect(TITULOS_SECCION.conciliacion).toBe("Conciliación");
     expect(TITULOS_SECCION.inventario).toBe("Inventario");
-    // DOS pantallas (6-nov-2026): la de compras es un ítem del menú con su título.
-    expect(TITULOS_SECCION.comprasTienda).toBe("Compras de la tienda");
+    // DOS pantallas (6-nov-2026): la de compras es un ítem del menú con su
+    // título. Desde el 10-dic-2026 vive en el grupo «Air Shop» y se llama
+    // «Compras» a secas (el grupo ya dice de quién es).
+    expect(TITULOS_SECCION.comprasTienda).toBe("Compras");
     expect(RUTA_SECCION.comprasTienda).toBe("/admin/inventory/compras");
     expect(TITULOS_SECCION.facturacionAutomatica).toBe("Facturación automática");
     expect(TITULOS_SECCION.entidadesFiscales).toBe("Entidades fiscales");
@@ -274,11 +276,12 @@ describe("pestañas de una sección: «Sección · Pestaña»", () => {
   });
 
   it("Compras (Por recibir es el default; Todas no se nombra)", () => {
-    expect(tituloCompras("por-recibir")).toBe("Compras de la tienda · Por recibir");
-    expect(tituloCompras("sin-gasto")).toBe("Compras de la tienda · Sin gasto");
-    expect(tituloCompras("completas")).toBe("Compras de la tienda · Completas");
-    expect(tituloCompras("todas")).toBe("Compras de la tienda");
-    expect(tituloCompras(null)).toBe("Compras de la tienda");
+    // En la pestaña del navegador no hay grupo: el título dice de quién es.
+    expect(tituloCompras("por-recibir")).toBe("Compras · Por recibir · Air Shop");
+    expect(tituloCompras("sin-gasto")).toBe("Compras · Sin gasto · Air Shop");
+    expect(tituloCompras("completas")).toBe("Compras · Completas · Air Shop");
+    expect(tituloCompras("todas")).toBe("Compras · Air Shop");
+    expect(tituloCompras(null)).toBe("Compras · Air Shop");
   });
 });
 

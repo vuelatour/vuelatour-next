@@ -1,6 +1,7 @@
 import { apiServer } from "./server";
 import { esCampoDesconocidoParaApi, sinCampos } from "./campo-opcional";
 import type { GastoListResponse, OtrosGastosResponse } from "@/types/expenses";
+import { CAMPO_UNIDAD, UNIDAD_VUELATOUR, type UnidadNegocio } from "@/lib/admin/tienda";
 
 export interface ListFuelLoadsQuery {
   /** Rango sobre fecha_gasto (DATE), normalmente el mes elegido. */
@@ -65,6 +66,15 @@ export interface ListGastosQuery {
    *  Inventario/Tienda). NO se tolera en un API previo: releer sin él
    *  traería TODOS los gastos como si fueran de compras. */
   solo_compras?: boolean;
+  /** UNIDAD DE NEGOCIO (10-dic-2026, API 0.0.159, invariante 153 del API):
+   *  `VUELATOUR` = sin lo que salió por la tienda (Gastos lo manda siempre,
+   *  salvo en una vista enfocada); `TIENDA` = SOLO lo de Air Shop (sus
+   *  pantallas Gastos y Bancos). Sin el campo, las dos. Un API previo
+   *  responde 400 «property unidad should not exist»: con `VUELATOUR` se
+   *  relee SIN el campo (lista más amplia, válida); con `TIENDA` NO se
+   *  tolera (releer sin él traería TODOS los gastos como si fueran de la
+   *  tienda). */
+  unidad?: UnidadNegocio;
   pendientes?: boolean;
   duplicados?: boolean;
   /** Conciliación con el banco: true = cubiertos por cargos, false = sin
@@ -94,10 +104,21 @@ function pedirGastos(query: ListGastosQuery) {
 
 /**
  * Campos que un API previo puede no conocer y cuya ausencia deja una lista
- * VÁLIDA (solo más amplia): `excluir_categoria` (API ≤ 0.0.89) y
- * `sin_compras` (API ≤ 0.0.121). `solo_compras` NO está aquí a propósito.
+ * VÁLIDA (solo más amplia): `excluir_categoria` (API ≤ 0.0.89),
+ * `sin_compras` (API ≤ 0.0.121) y `unidad` (API ≤ 0.0.158) — este último
+ * SOLO cuando vale `VUELATOUR` (`seTolera`). `solo_compras` NO está aquí a
+ * propósito.
  */
-const CAMPOS_TOLERADOS = ["excluir_categoria", "sin_compras", "sin_refacciones"] as const satisfies readonly (keyof ListGastosQuery)[];
+const CAMPOS_TOLERADOS = ["excluir_categoria", "sin_compras", "sin_refacciones", CAMPO_UNIDAD] as const satisfies readonly (keyof ListGastosQuery)[];
+
+/**
+ * ¿Soltar ese campo deja una lista válida? `unidad=TIENDA` NO: sin él
+ * vendrían todos los gastos de VuelaTour pintados como de la tienda.
+ */
+function seTolera(campo: (typeof CAMPOS_TOLERADOS)[number], query: ListGastosQuery): boolean {
+  if (query[campo] == null) return false;
+  return campo !== CAMPO_UNIDAD || query.unidad === UNIDAD_VUELATOUR;
+}
 
 /**
  * Pide una página tolerando un API previo (skew de deploy, 16-oct-2026): si
@@ -119,7 +140,7 @@ async function pedirGastosTolerante(
     } catch (err) {
       const { status, message } = (err ?? {}) as { status?: unknown; message?: unknown };
       const campo = CAMPOS_TOLERADOS.find(
-        (c) => actual[c] != null && esCampoDesconocidoParaApi(status, message, c),
+        (c) => seTolera(c, actual) && esCampoDesconocidoParaApi(status, message, c),
       );
       if (!campo) throw err;
       actual = sinCampos(actual as Record<string, unknown>, [campo]) as ListGastosQuery;

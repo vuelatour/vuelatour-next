@@ -52,10 +52,12 @@ describe("los gastos de compras se excluyen SIEMPRE de Gastos (salvo la vista en
   });
 
   it("la nota: título, texto según la vista y el enlace a Compras", () => {
-    expect(TITULO_COMPRAS_FUERA_DE_GASTOS).toBe("Las refacciones se llevan en Compras de la tienda");
+    // 10-dic-2026: lo de la tienda vive en su módulo (Air Shop).
+    expect(TITULO_COMPRAS_FUERA_DE_GASTOS).toBe("Lo de la tienda se lleva en Air Shop");
     expect(textoNotaComprasFueraDeGastos(false)).toBe(DESCRIPCION_COMPRAS_FUERA_DE_GASTOS);
     expect(textoNotaComprasFueraDeGastos(true)).toBe(DESCRIPCION_COMPRAS_EN_VISTA_ENFOCADA);
-    expect(DESCRIPCION_COMPRAS_FUERA_DE_GASTOS).toContain("conciliación");
+    expect(DESCRIPCION_COMPRAS_FUERA_DE_GASTOS).toContain("En Conciliación sí aparecen.");
+    expect(DESCRIPCION_COMPRAS_FUERA_DE_GASTOS).toMatch(/Muévelo con ⋯ → «Mover a Air Shop»\.$/);
     expect(ETIQUETA_IR_A_COMPRAS).toBe("Ir a Compras");
     expect(HREF_GASTOS_DE_COMPRAS).toBe("/admin/inventory/compras#gastos-de-compras");
   });

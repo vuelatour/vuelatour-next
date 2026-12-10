@@ -173,16 +173,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** COPIA del contrato (§4, 23-oct-2026) — si cambia un texto, se cambia aquí y en el helper. */
+/**
+ * COPIA del contrato (§4, 23-oct-2026) — si cambia un texto, se cambia aquí y en el helper.
+ * 10-dic-2026 (API 0.0.159): la tienda es otro negocio (Air Shop); el libro ya
+ * no trae el inventario de bodega ni la utilidad de la tienda y los textos lo dicen.
+ */
 const CONTRATO = {
   titulo: "Balance mensual",
   ruta: "/v1/aircraft/balance-general.xlsx",
   mensual: {
     etiqueta: "Descargar balance mensual (Excel)",
     linea:
-      "Balance mensual: el libro completo de siempre — resumen por avión, hoja de vuelos (reporte de horas) con el desglose de operación, piloto, otros y permiso AFAC, otros movimientos, cobranza, otros gastos de la empresa, repartidos a aviones, inventario de bodega, balance por avión con sus socios y pendientes de captura.",
+      "Balance mensual: el libro completo de siempre — resumen por avión, hoja de vuelos (reporte de horas) con el desglose de operación, piloto, otros y permiso AFAC, otros movimientos, cobranza, otros gastos de la empresa, repartidos a aviones, balance por avión con sus socios y pendientes de captura. La bodega y la utilidad de la tienda ya no van aquí: Air Shop lleva su propio balance.",
     resumen:
-      "El libro de siempre: resumen por avión, vuelos con desglose, cobranza, gastos, bodega y socios.",
+      "El libro de siempre: resumen por avión, vuelos con desglose, cobranza, gastos y socios. La tienda (Air Shop) va aparte.",
+  },
+  tienda: {
+    linea: "Air Shop lleva su propio balance.",
+    detalle: "La utilidad, las compras y los gastos de la tienda ya no entran en el balance de VuelaTour.",
+    enlace: "Ver el balance de Air Shop",
+    ruta: "/admin/inventory/balance",
   },
   nota: "Consolida toda la flota en el periodo elegido arriba; el libro de un solo avión se descarga en «Balance por avión».",
   tituloDetalle: "¿Qué trae cada libro?",
@@ -366,6 +376,34 @@ describe("cableado de la página /admin/reportes", () => {
     expect(texto).toContain(CONTRATO.nota);
     expect(texto).not.toContain("Balance general VuelaTour");
     expect(texto).not.toContain(RETIRADO.tituloViejo);
+  });
+
+  it("dice que Air Shop lleva su propio balance y lo enlaza SOLO a quien ve el dinero de la tienda (10-dic-2026)", async () => {
+    const pintarHtml = async () =>
+      renderToStaticMarkup(await ReportesPage({ searchParams: Promise.resolve({ desde: "2026-09-01", hasta: "2026-09-30" }) }));
+    // ADMIN (el default del arnés): la línea y el enlace al balance de la tienda.
+    const admin = await pintarHtml();
+    expect(admin).toContain('data-aviso="tienda-aparte"');
+    expect(textoVisible(admin)).toContain(CONTRATO.tienda.linea);
+    expect(textoVisible(admin)).toContain(CONTRATO.tienda.detalle);
+    expect(admin).toMatch(new RegExp(`href="${CONTRATO.tienda.ruta}"[^>]*>${CONTRATO.tienda.enlace}<`));
+    // Dirección ve todo.
+    api.me = async () => ({ rol: "DIRECCION" });
+    expect(await pintarHtml()).toContain(`href="${CONTRATO.tienda.ruta}"`);
+    // Analista abre los libros pero NO ve el dinero de la tienda: la línea sí, el enlace no.
+    api.me = async () => ({ rol: "ANALISTA" });
+    const analista = await pintarHtml();
+    expect(textoVisible(analista)).toContain(CONTRATO.tienda.linea);
+    expect(analista).not.toContain(`href="${CONTRATO.tienda.ruta}"`);
+    // Quien no abre los balances (Facturación) no ve la línea: no tiene libro al que se refiera.
+    api.me = async () => ({ rol: "FACTURACION" });
+    expect(await pintarHtml()).not.toContain('data-aviso="tienda-aparte"');
+    // Los textos y la ruta salen de la identidad de la tienda, no escritos a mano.
+    const src = readFileSync(RUTA_PAGINA, "utf8");
+    expect(src).toContain("{`${TEXTO_TIENDA_LLEVA_SU_BALANCE}.`}");
+    expect(src).toContain("href={RUTAS_TIENDA.balance}");
+    expect(src).toContain("{puedeVerDineroTienda(rol) && (");
+    expect(src).not.toContain("Air Shop");
   });
 
   it("la card YA NO ofrece el «Balance general» (23-oct-2026): ni botón, ni tile, ni línea en «¿Qué trae cada libro?»; la vista redirige el enlace viejo", async () => {
