@@ -31,7 +31,7 @@ import {
   type OrdenInventario,
 } from "@/lib/admin/inventario-orden";
 import {
-  ETIQUETA_FILTRO_TODAS,
+  ETIQUETA_FILTRO_TODAS_UBICACIONES,
   ETIQUETA_MOVER,
   ETIQUETA_UBICACION,
   MARCA_ANTERIOR,
@@ -79,6 +79,8 @@ interface ItemsTableProps {
   tcHoy?: number | null;
   /** ADMIN/MECANICO: «Mover a…» y administrar el catálogo (roles del API). */
   puedeAdministrarUbicaciones?: boolean;
+  /** Quién registra salidas en el API (ADMIN/MECANICO y Dirección): «Vender» en cada fila. */
+  puedeVender?: boolean;
   /** `?ubic=` de respaldo sin router (tests). */
   filtroUbicacionInicial?: FiltroUbicacion;
 }
@@ -136,6 +138,7 @@ export function ItemsTable({
   margenVentaPct = null,
   tcHoy = null,
   puedeAdministrarUbicaciones = false,
+  puedeVender = true,
   filtroUbicacionInicial = null,
 }: ItemsTableProps) {
   // La URL VIVA manda (revisión 24-sep-2026). Al volver del detalle con
@@ -298,7 +301,8 @@ export function ItemsTable({
     {
       key: "acciones",
       header: "",
-      headClassName: "w-10",
+      headClassName: "w-28",
+      cellClassName: "text-right",
       noLink: true,
       cell: (it) => (
         <ItemActions
@@ -308,6 +312,7 @@ export function ItemsTable({
           categorias={categorias}
           ubicaciones={ubicaciones}
           puedeAdministrarUbicaciones={puedeAdministrarUbicaciones}
+          puedeVender={puedeVender}
           margenVentaPct={margenVentaPct}
           tcHoy={tcHoy}
         />
@@ -318,13 +323,15 @@ export function ItemsTable({
   const nombreFiltro =
     filtroUbic != null ? opcionesUbic.find((o) => o.valor === filtroUbic)?.etiqueta : null;
 
-  return (
-    <div>
-      {conCatalogo && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+  // Filtro de ubicación + «Mover a…» + «Ubicaciones»: van en la MISMA barra
+  // del buscador (10-dic-2026; antes ocupaban un renglón propio arriba de la
+  // tabla). Si el filtro deja la vista vacía no hay tabla, y se pintan solos.
+  const barraUbicacion = conCatalogo ? (
+        <div className="flex flex-1 flex-wrap items-center gap-2" data-barra-ubicacion>
+          {/* Sin la palabra «Ubicación:»: el pin y las opciones ya lo dicen, y
+              así la barra cabe en un renglón. */}
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title={ETIQUETA_UBICACION}>
             <MapPinIcon className="h-4 w-4" aria-hidden="true" />
-            {ETIQUETA_UBICACION}:
             <select
               value={filtroUbic ?? ""}
               onChange={(e) => cambiarFiltroUbic(e.target.value || null)}
@@ -332,7 +339,7 @@ export function ItemsTable({
               className="h-8 max-w-[16rem] cursor-pointer rounded-lg border border-border bg-background px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">
-                {ETIQUETA_FILTRO_TODAS} ({items.length})
+                {ETIQUETA_FILTRO_TODAS_UBICACIONES} ({items.length})
               </option>
               {opcionesUbic.map((o) => (
                 <option key={o.valor} value={o.valor}>
@@ -374,11 +381,17 @@ export function ItemsTable({
             </div>
           )}
         </div>
-      )}
+  ) : null;
 
+  return (
+    <div>
       {ordenados.length === 0 && items.length > 0 ? (
         // El filtro dejó la vista vacía: se DICE cuál y se ofrece quitarlo
         // (la tabla vacía diría «Sin resultados para “”», que no explica nada).
+        <>
+        {barraUbicacion && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">{barraUbicacion}</div>
+        )}
         <div className="px-6 py-10 text-center text-sm text-muted-foreground">
           No hay productos en «{nombreFiltro ?? "esta ubicación"}».{" "}
           <button
@@ -389,8 +402,10 @@ export function ItemsTable({
             Ver todas las ubicaciones
           </button>
         </div>
+        </>
       ) : (
         <DataTable
+          barraExtra={barraUbicacion}
           // Otro filtro de ubicación = otra lista: se remonta para volver a la
           // página 1 (la búsqueda `tq` se restaura sola desde la URL).
           key={filtroUbic ?? "todas"}

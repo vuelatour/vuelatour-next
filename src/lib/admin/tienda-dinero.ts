@@ -19,7 +19,7 @@ import {
   type PeriodoTienda,
   type Tono,
 } from "@/lib/admin/inventario-utilidad";
-import { NOMBRE_EMPRESA_AVIONES, NOMBRE_TIENDA, RUTAS_TIENDA, pantallaTienda } from "@/lib/admin/tienda";
+import { NOMBRE_EMPRESA_AVIONES, NOMBRE_TIENDA, pantallaTienda } from "@/lib/admin/tienda";
 import type { SumaPorMonedaTienda, TiendaBalance, TiendaVentaFila, TiendaVentas } from "@/types/inventory";
 
 // ───────────────────────── Lo común a las cuatro pantallas ─────────────────────────
@@ -328,11 +328,11 @@ export const AYUDA_VENTAS_TIENDA = `Cada pieza que ${NOMBRE_TIENDA} le vendió a
 export const ETIQUETA_VENDER_A_AVION = "Vender a un avión";
 /** La opción del menú ⋯ de cada producto en Inventario. */
 export const ETIQUETA_VENDER_A_AVION_MENU = `${ETIQUETA_VENDER_A_AVION} (salida de bodega)`;
-export const HREF_VENDER_A_AVION = RUTAS_TIENDA.inventario;
-export const AYUDA_VENDER_A_AVION = `Se hace desde Inventario: busca la pieza, abre su menú ⋯ y elige «${ETIQUETA_VENDER_A_AVION_MENU}». Se descuenta de la bodega y se le carga al avión; la venta aparece aquí sola.`;
 
 export const TITULO_SIN_VENTAS = "Sin ventas en el periodo";
-export const DESCRIPCION_SIN_VENTAS = "Cuando se le venda una pieza a un avión, aparece aquí.";
+export const DESCRIPCION_SIN_VENTAS = `Pulsa «${ETIQUETA_VENDER_A_AVION}», elige la pieza y el avión: la venta aparece aquí.`;
+/** Para quien ve Ventas pero no vende (Coordinación): sin invitarlo a un botón que no tiene. */
+export const DESCRIPCION_SIN_VENTAS_SOLO_CONSULTA = "Cuando se le venda una pieza a un avión, aparece aquí.";
 export const TITULO_VENTAS_NO_CARGARON = "No se pudieron cargar las ventas";
 export const TITULO_BALANCE_NO_CARGO = "No se pudo cargar el balance";
 

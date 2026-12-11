@@ -17,7 +17,7 @@ import { CLASE_MODULO_TIENDA } from "@/lib/admin/tienda";
 export default async function TiendaLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
   return (
-    <div className={`${CLASE_MODULO_TIENDA} space-y-5`} data-marco-tienda>
+    <div className={`${CLASE_MODULO_TIENDA} space-y-3`} data-marco-tienda>
       <AmbitoTienda />
       <BandaTienda rol={me.rol} />
       {children}

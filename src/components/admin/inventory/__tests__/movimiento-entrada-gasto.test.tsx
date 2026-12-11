@@ -116,7 +116,11 @@ describe("SALIDA: el avión paga en pesos", () => {
 
   it("cableado: los defaults salen de `ventaInicialSalida` (fuente única) y el T.C. llega por `tcHoy`", () => {
     expect(FUENTE).toContain("const ventaInicial = ventaInicialSalida({ precioVenta, precioVentaMoneda, tcHoy });");
-    expect(FUENTE).toContain("reset(defaults(initialTipo, preseleccionado, ventaInicialSalida({ precioVenta, precioVentaMoneda, tcHoy })));");
+    // Modo venta (10-dic-2026): el tipo inicial es SALIDA y el destino sale de las matrículas.
+    expect(FUENTE).toMatch(/const tipoInicial[^=]*= esVenta \? "SALIDA" : initialTipo;/);
+    expect(FUENTE).toContain(
+      "defaults(tipoInicial, preseleccionado, ventaInicialSalida({ precioVenta, precioVentaMoneda, tcHoy }), esVenta),",
+    );
     for (const rel of ["../movimiento-button.tsx", "../item-actions.tsx", "../items-table.tsx"]) {
       expect(readFileSync(path.resolve(__dirname, rel), "utf8"), rel).toContain("tcHoy");
     }

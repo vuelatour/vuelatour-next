@@ -119,7 +119,10 @@ describe("SALIDA: repartir entre varias matrículas", () => {
     expect(FUENTE_MOV).toMatch(/if \(destino\.tipo === "UNA"\) \{\s*cuerpo\.para_flota = false;\s*cuerpo\.aeronave_id = destino\.aeronave_id;/);
     expect(FUENTE_MOV).toContain('if (destino.tipo === "ALGUNAS") cuerpo.aeronave_ids = destino.aeronave_ids;');
     // Sin nada marcado no se registra: se dice.
-    expect(FUENTE_MOV).toMatch(/if \(destino\.tipo === "ERROR"\) \{\s*toast\.error\(destino\.mensaje\);\s*return;/);
+    // (En modo venta, 10-dic-2026, con las palabras de la venta: «Elige a qué avión…».)
+    expect(FUENTE_MOV).toMatch(
+      /if \(destino\.tipo === "ERROR"\) \{\s*toast\.error\(esVenta \? MENSAJE_FALTA_AVION : destino\.mensaje\);\s*return;/,
+    );
     // El panel no reparte dinero: solo manda la lista.
     expect(FUENTE_MOV).not.toMatch(/monto\s*\/\s*marcadas/);
   });

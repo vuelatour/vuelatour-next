@@ -20,13 +20,20 @@ const pareceCodigoBarras = (s: string) => /^\d{8,}$/.test(s);
  * (caja) → abre la ficha con el movimiento listo para capturar por caja; no
  * existe → toast con «Dar de alta con este código».
  */
+/** Qué hace el lector (ayuda del modo compacto, donde no cabe la leyenda). */
+const AYUDA_CODIGO =
+  "Escanea o teclea un código de barras y pulsa Enter: abre el producto (o su caja) al instante.";
+
 export function CodigoSearch({
   categorias,
   ubicaciones,
   puedeAdministrarUbicaciones = false,
   margenVentaPct,
   tcHoy,
+  compacto = false,
 }: {
+  /** Una sola caja angosta, sin leyenda (va en la barra de acciones de Inventario). */
+  compacto?: boolean;
   categorias: string[];
   /** Catálogo de ubicaciones para el alta con código; null/ausente = texto. */
   ubicaciones?: InventarioUbicacion[] | null;
@@ -120,8 +127,8 @@ export function CodigoSearch({
 
   return (
     <>
-      <div className="flex items-center gap-2">
-        <div className="relative w-full max-w-sm">
+      <div className="flex items-center gap-2" title={compacto ? AYUDA_CODIGO : undefined}>
+        <div className={compacto ? "relative w-56" : "relative w-full max-w-sm"}>
           <QrCodeIcon className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             ref={inputRef}
@@ -129,8 +136,10 @@ export function CodigoSearch({
             inputMode="numeric"
             autoComplete="off"
             aria-label="Buscar por código de barras"
-            placeholder={buscando ? "Buscando…" : "Escanea o teclea un código de barras + Enter"}
-            className="h-9 pl-8 font-mono text-sm"
+            placeholder={
+              buscando ? "Buscando…" : compacto ? "Código de barras + Enter" : "Escanea o teclea un código de barras + Enter"
+            }
+            className={compacto ? "h-9 pl-8 font-mono text-xs" : "h-9 pl-8 font-mono text-sm"}
             disabled={buscando}
             onChange={(e) => onChange(e.target.value)}
             onPaste={(e) => {
@@ -154,9 +163,11 @@ export function CodigoSearch({
             }}
           />
         </div>
-        <p className="hidden text-xs text-muted-foreground sm:block">
-          Abre el producto (o su caja) al instante.
-        </p>
+        {!compacto && (
+          <p className="hidden text-xs text-muted-foreground sm:block">
+            Abre el producto (o su caja) al instante.
+          </p>
+        )}
       </div>
 
       <ItemFormDialog

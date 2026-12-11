@@ -469,8 +469,14 @@ describe("«Compra directa»: el botón de Inventario/Tienda y el diálogo en mo
     expect(inventario).not.toContain("ImportCompraButton");
     expect(inventario).not.toContain("getTipoCambioOficial");
     expect(inventario).not.toContain("ShoppingCartIcon");
-    expect(inventario).toContain("data-enlace-compras-tienda");
-    expect(inventario).toContain("Ir a Compras ›");
+    // El enlace a Compras ya no se repite en la cabecera (10-dic-2026,
+    // pantallas compactas): es la pestaña «Compras» de la banda de Air Shop.
+    expect(inventario).not.toContain("data-enlace-compras-tienda");
+    expect(inventario).not.toContain("Ir a Compras ›");
+    // Quien ve Inventario ve esa pestaña: las dos comparten los roles de operación.
+    expect(leer("lib/admin/tienda.ts")).toContain(
+      '{ clave: "compras", etiqueta: "Compras", href: RUTAS_TIENDA.compras, roles: ROLES_OPERACION_TIENDA',
+    );
   });
 
   it("el diálogo: en modo directa el pago es «ahora» sin radios, pregunta cómo se pagó, «Ya está en bodega» nace sin marcar, registra los gastos aparte y al final recibe (si se marcó) y se queda en Inventario", () => {

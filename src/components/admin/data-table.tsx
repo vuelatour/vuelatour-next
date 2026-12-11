@@ -126,6 +126,12 @@ interface DataTableProps<T> {
    * nunca en render.
    */
   alCambiarFiltradas?: (filas: T[]) => void;
+  /**
+   * Controles propios de la pantalla en la MISMA barra del buscador (ADITIVO,
+   * 10-dic-2026): filtros y acciones que antes ocupaban un renglón aparte
+   * arriba de la tabla. Van entre el buscador y los atajos de orden.
+   */
+  barraExtra?: React.ReactNode;
 }
 
 /**
@@ -168,6 +174,7 @@ export function DataTable<T>({
   subRows,
   huboCorte = false,
   orden,
+  barraExtra,
   alCambiarFiltradas,
 }: DataTableProps<T>) {
   const [busqueda, setBusqueda] = useState("");
@@ -339,7 +346,7 @@ export function DataTable<T>({
 
   return (
     <div>
-      {(conBuscador || conAtajos) && (
+      {(conBuscador || conAtajos || barraExtra) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
           {conBuscador && (
             <div className="relative w-full max-w-xs">
@@ -353,6 +360,7 @@ export function DataTable<T>({
               />
             </div>
           )}
+          {barraExtra}
           {conAtajos && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-muted-foreground">Ordenar:</span>

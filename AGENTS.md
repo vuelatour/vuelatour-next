@@ -14623,3 +14623,78 @@ Shop.» **Orden de deploy: API antes que panel.**
   refacciones viven en Compras de la tienda») y del 5-dic-2026 («Mover a la
   tienda») quedan como historia: los nombres y el flujo vigentes son los de
   esta sección.
+
+## Air Shop: «Vender a un avión» en dos pasos y pantallas compactas (10-dic-2026, solo panel)
+
+Reporte del cliente (Itzi, Administración, con la captura de Air Shop →
+Inventario): «la parte de la venta a uno o varios aviones no está clara,
+porque me manda aquí y no sé qué hacer, debe ser más sencilla… tenemos muchos
+componentes que usan mucho espacio, y a veces lo más importante son las
+tablas». «Vender a un avión» de Ventas era un ENLACE a Inventario y la venta
+vivía escondida en el menú ⋯ de cada producto, dentro del diálogo genérico
+«Movimiento de cardex». **Sin cambios en el API.**
+
+- **La venta SIGUE siendo la salida de bodega** (`POST
+  /v1/inventory/items/:id/movimientos` vía `createMovimientoAction`): precio,
+  margen, reparto y cargo al avión los decide el API. NO hay un segundo camino
+  ni un cálculo nuevo; lo único nuevo es la cara.
+- **`MovimientoDialog modo="venta"`** (`inventory/movimiento-dialog.tsx`): el
+  MISMO diálogo y el MISMO envío con otra cara — título «Vender a un avión»,
+  la pieza y «Hay N», y lo primero es **¿A qué avión se la vendes?**: un botón
+  por matrícula ACTIVA que se marca/desmarca, «Toda la flota» y «Quitar
+  todos». Lo marcado pasa por `destinoDeReparto` (una ⇒ `aeronave_id`; algunas
+  ⇒ `aeronave_ids`; todas ⇒ `para_flota` sin lista). Sin «Tipo», sin la
+  casilla de repartir ni el selector de avión; bodega, fecha, referencia y
+  notas van plegadas en «Más opciones»; el botón dice «Registrar venta» y el
+  aviso «Venta registrada: …» (`textoVentaRegistrada` sobre el texto de la
+  salida). Sin avión marcado no registra: «Elige a qué avión se le vende.».
+  El modo por defecto (`"movimiento"`) no cambió.
+- **Tres entradas, una regla** (`lib/admin/tienda-venta.ts`, PURO: textos,
+  qué productos se ofrecen, quién vende):
+  - `tienda/vender-avion.tsx` (`VenderAvion`): botón «Vender a un avión» →
+    paso 1 «¿Qué pieza vendes?» (buscador; con existencias primero, las
+    agotadas atenuadas y sin clic; Enter toma la primera vendible) → paso 2 el
+    diálogo en modo venta («Cambiar pieza» regresa). En **Inventario** recibe
+    `datos` ya cargados; en **Ventas** no recibe nada y pide bodega y flota al
+    ABRIR con `datosParaVenderAction` (lectura; nunca lanza ni revalida) —
+    Ventas sigue costando una consulta por visita.
+  - **Fila de Inventario**: botón «Vender» a la vista (`item-actions.tsx`),
+    apagado sin existencias; la opción del menú ⋯ abre el mismo diálogo.
+  - **Ficha del producto**: «Vender a un avión» (`MovimientoButton
+    modo="venta"`); «Registrar movimiento» queda para entradas, ajustes y
+    traspasos.
+- **Quién ve el botón**: `puedeVenderTienda(rol)` = ADMIN, MECANICO y
+  Dirección, espejo del `@Roles` de esa ruta del API (paridad en el test).
+  Coordinación ve Ventas y el socio ve Inventario, pero NO se les ofrece (ni
+  botón ni opción del menú): terminaría en 403. Sin rol (`/me` no cargó) se
+  ofrece: el candado real es el API.
+- **Tras vender**: `alRegistrar` suelta lo cargado y hace `router.refresh()`
+  (existencias y lista de ventas al día). La action de lectura NO revalida:
+  se llama con el diálogo abierto.
+- **PANTALLAS COMPACTAS (regla del módulo): arriba de la tabla va lo mínimo.**
+  - Banda de Air Shop en UN renglón (nombre + pestañas; el lema es el
+    `title`). El marco usa `space-y-3`.
+  - `CabeceraDineroTienda`: título `text-xl` con el periodo al lado y UNA
+    línea de ayuda en `text-xs`; la columna de texto es `flex-1` para que al
+    faltar ancho se parta la ayuda y **no bajen los botones**. Sin renglón
+    «Dinero de la tienda» encima (sigue en `DineroTiendaSinPermiso`).
+  - Totales y contadores (Ventas, Bancos, leyenda de Gastos) en UN renglón;
+    la explicación de cada tipo de gasto es el `title` del chip.
+  - Inventario: título + cifras a la izquierda y lector de código, «Alta
+    masiva», «Nuevo ítem» y «Vender a un avión» a la derecha; la utilidad es
+    una franja de un renglón (`UtilidadTiendaCard`, con «¿Cómo se calcula?»
+    plegado) y TODOS los avisos comparten un renglón (los de la utilidad + los
+    `children` de la página: stock bajo y «entradas sin costo», que cerrado es
+    un chip). El enlace «Ir a Compras ›» se quitó: es la pestaña de la banda.
+  - **`DataTable.barraExtra`** (aditivo): contenido que va en la MISMA barra
+    del buscador. Inventario mete ahí el filtro de ubicación, «Mover a…» y
+    «Ubicaciones» (antes un renglón propio arriba de la tabla).
+  - Una pantalla nueva del módulo nace así: nada de tarjetas grandes de
+    resumen encima de una tabla de lista.
+- Pruebas: `lib/admin/__tests__/tienda-venta.test.ts` (roles y paridad con el
+  API, productos, textos, cableado de las tres entradas) y
+  `tienda/__tests__/vender-avion.test.tsx` (la cara del modo venta y que el
+  diálogo de siempre no cambió). Visto en Chrome con el arnés (API simulado,
+  tema oscuro y claro): las seis pantallas y la venta completa a una
+  matrícula, a tres y a toda la flota, con el cuerpo que viajó al API en cada
+  caso. No se vio con datos reales ni con sesión.

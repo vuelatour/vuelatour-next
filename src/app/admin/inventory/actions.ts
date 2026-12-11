@@ -2,6 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { apiServer } from "@/lib/api/server";
+import { listInventarioTodo } from "@/lib/api/inventory-server";
+import { listAircraft } from "@/lib/api/aircraft";
+import { productoParaVenta, type DatosParaVender } from "@/lib/admin/tienda-venta";
 import { isApiError } from "@/lib/api/errors";
 import {
   CorregirCantidadSchema,
@@ -232,6 +235,29 @@ export async function createMovimientoAction(
     revalidatePath("/admin/inventory");
     revalidatePath(`/admin/inventory/${itemId}`);
     return { ok: true, data: created };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/**
+ * Lo que «Vender a un avión» necesita cuando se abre FUERA de Inventario
+ * (10-dic-2026, Air Shop → Ventas): la bodega y la flota. Es una LECTURA que
+ * se pide al abrir el diálogo, no al cargar la pantalla (dos consultas menos
+ * por visita a Ventas). No revalida nada y nunca lanza.
+ */
+export async function datosParaVenderAction(): Promise<ActionResult<DatosParaVender>> {
+  try {
+    const [bodega, flota] = await Promise.all([listInventarioTodo({}), listAircraft({ limit: 100 })]);
+    return {
+      ok: true,
+      data: {
+        productos: bodega.data.map(productoParaVenta),
+        aircraft: flota.data.map((a) => ({ id: a.id, matricula: a.matricula, activa: a.activa })),
+        margenVentaPct: bodega.margen_venta_pct ?? null,
+        tcHoy: bodega.tc_hoy?.tc ?? null,
+      },
+    };
   } catch (err) {
     return fail(err);
   }

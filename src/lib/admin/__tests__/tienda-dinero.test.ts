@@ -6,14 +6,13 @@ import {
   AYUDA_BALANCE_TIENDA,
   AYUDA_CUENTA_CON_VUELATOUR,
   AYUDA_NO_RESTAN,
-  AYUDA_VENDER_A_AVION,
   AYUDA_VENTAS_EN_DOLARES,
   AYUDA_VENTAS_TIENDA,
+  DESCRIPCION_SIN_VENTAS,
   ETIQUETA_MERCANCIA_POR_REGISTRAR,
   ETIQUETA_PAGOS_DE_COMPRAS,
   ETIQUETA_VENDER_A_AVION,
   ETIQUETA_VENDER_A_AVION_MENU,
-  HREF_VENDER_A_AVION,
   KICKER_DINERO_TIENDA,
   PARAM_PERIODO_TIENDA,
   RUTA_EXCEL_BALANCE_TIENDA,
@@ -370,11 +369,14 @@ describe("Ventas: cada pieza que la tienda le vendió a un avión", () => {
     expect(textoBusquedaVenta(venta({ numero_parte: null, matricula: null }))).toBe("Aceite 15W-50 09/12/2026");
   });
 
-  it("«Vender a un avión» se hace desde Inventario y la ayuda nombra la opción EXACTA del menú", () => {
+  it("«Vender a un avión» ya NO manda a Inventario: es un botón que vende ahí mismo (10-dic-2026)", () => {
     expect(ETIQUETA_VENDER_A_AVION).toBe("Vender a un avión");
     expect(ETIQUETA_VENDER_A_AVION_MENU).toBe("Vender a un avión (salida de bodega)");
-    expect(HREF_VENDER_A_AVION).toBe("/admin/inventory");
-    expect(AYUDA_VENDER_A_AVION).toContain("elige «Vender a un avión (salida de bodega)»");
+    // El enlace a Inventario y su instructivo («abre su menú ⋯ y elige…») se retiraron.
+    const dinero = leer("src/lib/admin/tienda-dinero.ts");
+    expect(dinero).not.toContain("HREF_VENDER_A_AVION");
+    expect(dinero).not.toContain("AYUDA_VENDER_A_AVION");
+    expect(DESCRIPCION_SIN_VENTAS).toBe("Pulsa «Vender a un avión», elige la pieza y el avión: la venta aparece aquí.");
     expect(AYUDA_VENTAS_TIENDA).toBe(
       "Cada pieza que Air Shop le vendió a un avión. Para el avión es su costo; para la tienda, su venta.",
     );
@@ -421,7 +423,10 @@ describe("el panel NO calcula dinero (leído del fuente)", () => {
   it("Ventas pinta los totales del API y la tabla usa los helpers (ningún formato a mano)", () => {
     const pagina = leer("src/app/admin/inventory/ventas/page.tsx");
     expect(pagina).toContain("totalesVentasTienda(datos.totales)");
-    expect(pagina).toContain("href={HREF_VENDER_A_AVION}");
+    // La venta se abre desde la cabecera, sin salir de la pantalla ni pedir la bodega al cargar.
+    expect(pagina).toContain("{puedeVender && <VenderAvion />}");
+    expect(pagina).not.toContain("listInventarioTodo");
+    expect(pagina).not.toContain("listAircraft");
     const tabla = leer("src/components/admin/tienda/tienda-ventas-table.tsx");
     for (const helper of ["textoCantidadVenta(v)", "montoVenta(v)", "enPesosVenta(v)", "searchText={textoBusquedaVenta}"]) {
       expect(tabla, helper).toContain(helper);

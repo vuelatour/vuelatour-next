@@ -284,7 +284,7 @@ describe("cableado del marco y de las cuatro pantallas de dinero (leído del fue
   const ambito = leer("src/components/admin/tienda/ambito-tienda.tsx");
 
   it("el marco envuelve TODO /admin/inventory con el ámbito de color, la marca de <html> y la banda con el rol", () => {
-    expect(marco).toContain("className={`${CLASE_MODULO_TIENDA} space-y-5`} data-marco-tienda");
+    expect(marco).toContain("className={`${CLASE_MODULO_TIENDA} space-y-3`} data-marco-tienda");
     expect(marco).toContain("<AmbitoTienda />");
     expect(marco).toContain("<BandaTienda rol={me.rol} />");
     expect(marco).toContain("{children}");
@@ -302,7 +302,9 @@ describe("cableado del marco y de las cuatro pantallas de dinero (leído del fue
 
   it("la banda: nombre y lema de la identidad, pestañas filtradas por rol y la activa por la URL; solo clases `brand-*`", () => {
     expect(banda).toContain("{NOMBRE_TIENDA}");
-    expect(banda).toContain("{LEMA_TIENDA}");
+    // Banda de UN renglón (10-dic-2026): el lema es la ayuda al pasar el cursor, no un renglón más.
+    expect(banda).toContain("title={LEMA_TIENDA}");
+    expect(banda).not.toContain("{LEMA_TIENDA}</p>");
     expect(banda).toContain("seccionesTiendaParaRol(rol)");
     expect(banda).toContain("seccionTiendaActiva(pathname)");
     expect(banda).toContain("aria-label={ETIQUETA_NAVEGACION_TIENDA}");

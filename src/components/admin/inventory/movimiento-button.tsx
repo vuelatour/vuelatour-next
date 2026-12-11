@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowsRightLeftIcon, ArrowsUpDownIcon } from "@heroicons/react/24/outline";
+import { ArrowsRightLeftIcon, ArrowsUpDownIcon, PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { MovimientoDialog } from "./movimiento-dialog";
 import type { MovimientoFormValues } from "@/app/admin/inventory/schema";
@@ -39,6 +39,16 @@ interface MovimientoButtonProps {
   /** Texto del botón (default «Registrar movimiento»). */
   etiqueta?: string;
   variant?: "default" | "outline";
+  /**
+   * «venta» = la cara simple de la salida a un avión («Vender a un avión»,
+   * 10-dic-2026): ¿a qué avión?, cantidad y precio. Ver `MovimientoDialog`.
+   */
+  modo?: "movimiento" | "venta";
+  /** Existencias del producto: el modo venta dice «Hay N» y no ofrece vender lo que no hay. */
+  existencia?: number | null;
+  /** Texto de ayuda del botón (al pasar el cursor). */
+  titulo?: string;
+  deshabilitado?: boolean;
 }
 
 export function MovimientoButton({
@@ -46,6 +56,8 @@ export function MovimientoButton({
   autoOpen,
   etiqueta = "Registrar movimiento",
   variant = "default",
+  titulo,
+  deshabilitado,
   ...props
 }: MovimientoButtonProps) {
   const [open, setOpen] = useState(!!autoOpen);
@@ -61,10 +73,22 @@ export function MovimientoButton({
       }
     }
   };
-  const Icono = props.initialTipo === "TRASPASO" ? ArrowsRightLeftIcon : ArrowsUpDownIcon;
+  const Icono =
+    props.modo === "venta"
+      ? PaperAirplaneIcon
+      : props.initialTipo === "TRASPASO"
+        ? ArrowsRightLeftIcon
+        : ArrowsUpDownIcon;
   return (
     <>
-      <Button onClick={() => setOpen(true)} className="gap-2" variant={variant}>
+      <Button
+        onClick={() => setOpen(true)}
+        className="gap-2"
+        variant={variant}
+        title={titulo}
+        disabled={deshabilitado}
+        data-boton-movimiento={props.modo ?? "movimiento"}
+      >
         <Icono className="h-4 w-4" />
         {etiqueta}
       </Button>

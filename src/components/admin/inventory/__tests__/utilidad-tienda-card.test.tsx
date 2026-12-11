@@ -88,10 +88,12 @@ describe("UtilidadTiendaCard", () => {
         ubicacionesIds={null}
       />,
     );
-    expect(html).toMatch(/text-2xl[^"]*">\+\$9,105\.07 MXN</);
+    // Franja de UN renglón (10-dic-2026): la cifra de la utilidad es `text-lg`.
+    expect(html).toMatch(/text-lg[^"]*">\+\$9,105\.07 MXN</);
+    expect(html).not.toContain("text-2xl");
     expect(html).toContain("≈ +$535.35 USD al T.C. de cada venta");
     // El dólar original es texto tenue, jamás otra cifra grande ni una suma.
-    expect(html).not.toMatch(/text-2xl[^"]*">\+\$535\.35 USD</);
+    expect(html).not.toMatch(/text-lg[^"]*">\+\$535\.35 USD</);
     expect(html).not.toContain("9,640.42");
     expect(html).toContain("Las ventas en dólares se convierten a pesos con el T.C. oficial de su día.");
     expect(html).not.toMatch(/FIFO/);

@@ -101,7 +101,7 @@ export default async function BalanceTiendaPage({
   const inv = b ? inventarioACostoTienda(b) : null;
 
   return (
-    <div className="space-y-6" data-pantalla-tienda="balance">
+    <div className="space-y-4" data-pantalla-tienda="balance">
       <CabeceraDineroTienda
         titulo={TITULO_BALANCE_TIENDA}
         ayuda={AYUDA_BALANCE_TIENDA}
@@ -136,7 +136,7 @@ export default async function BalanceTiendaPage({
                     key={r.clave}
                     data-renglon={r.clave}
                     className={cn(
-                      "flex items-baseline justify-between gap-4 py-3",
+                      "flex items-baseline justify-between gap-4 py-2",
                       r.clave === "resultado" && "border-t-2 border-brand-500/40",
                     )}
                   >
@@ -224,7 +224,7 @@ export default async function BalanceTiendaPage({
             </CardContent>
           </Card>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             <Card data-inventario-a-costo>
               <CardHeader>
                 <CardTitle className="text-base">{TITULO_INVENTARIO_A_COSTO}</CardTitle>

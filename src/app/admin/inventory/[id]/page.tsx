@@ -29,6 +29,12 @@ import { FichaPlegable } from "@/components/admin/inventory/ficha-plegable";
 import { ItemEditButton } from "@/components/admin/inventory/item-edit-button";
 import { tieneCostoVigenteDe } from "@/lib/admin/inventario-entrada-inicial";
 import {
+  TITULO_VENDER,
+  TITULO_VENDER_FILA,
+  TITULO_VENDER_SIN_EXISTENCIAS,
+  puedeVenderTienda,
+} from "@/lib/admin/tienda-venta";
+import {
   MARCA_ANTERIOR,
   TITULO_ANTERIOR,
   textoUbicacion,
@@ -96,6 +102,7 @@ export default async function InventoryItemPage({
   let aircraft: { id: string; matricula: string; activa?: boolean }[];
   let providers: { id: string; nombre: string }[];
   let puedeEditarCosto = false;
+  let puedeVender = true;
   let puedeEliminar = false;
   let puedeCorregirCantidad = false;
   let eliminados: MovimientosEliminadosResultado = {
@@ -131,6 +138,8 @@ export default async function InventoryItemPage({
     // que les daría 403.
     puedeEditarCosto =
       !!me && (me.rol === "DIRECCION" || me.rol === "ADMIN" || me.rol === "MECANICO");
+    // «Vender a un avión»: los roles que registran salidas en el API.
+    puedeVender = puedeVenderTienda(me?.rol);
     // La baja es SOLO ADMIN (mismo rol del DELETE) y solo con el API nuevo
     // desplegado: con un backend viejo el bote daría un 404 sin explicación.
     puedeEliminar =
@@ -158,6 +167,9 @@ export default async function InventoryItemPage({
   const { movimientos, ...itemSinCardex } = item;
 
   const empaques = item.empaques ?? [];
+  // Existencias para «Vender a un avión»: sin nada en bodega no se ofrece.
+  const existenciaTotal = Number(item.stock) || 0;
+  const sinExistencias = !(existenciaTotal > 0);
   const empaqueEscaneado =
     sp.empaque && empaques.some((e) => e.id === sp.empaque) ? sp.empaque : undefined;
   // Galería: principal + adicionales (sin duplicar la principal si el API la repite).
@@ -224,7 +236,35 @@ export default async function InventoryItemPage({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* La venta A LA VISTA (10-dic-2026): el mismo diálogo simple de la
+              lista —¿a qué avión?, cantidad y precio—. «Registrar movimiento»
+              se queda para entradas, ajustes y traspasos. */}
+          {item.activo !== false && puedeVender && (
+            <MovimientoButton
+              modo="venta"
+              etiqueta={TITULO_VENDER}
+              titulo={sinExistencias ? TITULO_VENDER_SIN_EXISTENCIAS : TITULO_VENDER_FILA}
+              deshabilitado={sinExistencias}
+              existencia={existenciaTotal}
+              itemId={item.id}
+              itemNombre={item.nombre}
+              unidad={item.unidad}
+              precioVenta={item.precio_venta != null ? Number(item.precio_venta) : null}
+              precioVentaMoneda={item.precio_venta_moneda}
+              empaques={empaques}
+              aircraft={aircraft}
+              providers={providers}
+              initialTipo="SALIDA"
+              margenVentaPct={margenVentaPct}
+              tieneCostoVigente={tieneCostoVigenteDe(item)}
+              tcHoy={resumen?.tc_hoy?.tc ?? null}
+              ubicaciones={ubicaciones}
+              ubicacionPrincipalId={ubicacionPrincipalId}
+              stockPorUbicacion={item.stock_por_ubicacion ?? null}
+            />
+          )}
           <MovimientoButton
+            variant="outline"
             itemId={item.id}
             itemNombre={item.nombre}
             unidad={item.unidad}
@@ -326,7 +366,7 @@ export default async function InventoryItemPage({
         itemNombre={item.nombre}
         unidad={item.unidad}
         stock={item.stock_por_ubicacion}
-        existenciaTotal={Number(item.stock) || 0}
+        existenciaTotal={existenciaTotal}
         ubicaciones={ubicaciones}
         ubicacionPrincipalId={ubicacionPrincipalId}
         traspaso={{

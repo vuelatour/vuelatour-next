@@ -81,7 +81,7 @@ export default async function GastosTiendaPage({
   const conteo = gastos ? conteoPorClase(gastos) : null;
 
   return (
-    <div className="space-y-6" data-pantalla-tienda="gastos">
+    <div className="space-y-3" data-pantalla-tienda="gastos">
       <CabeceraDineroTienda
         titulo={TITULO_GASTOS_TIENDA}
         ayuda={AYUDA_GASTOS_TIENDA}
@@ -97,33 +97,34 @@ export default async function GastosTiendaPage({
         <TarjetaErrorCarga titulo={TITULO_GASTOS_TIENDA_NO_CARGARON} />
       ) : (
         <>
-          {/* Qué es cada tipo y cuántos hay (se cuentan renglones; el dinero, en Balance). */}
-          <ul className="grid gap-3 md:grid-cols-3" data-leyenda-gastos-tienda>
-            {ORDEN_CLASES_GASTO_TIENDA.map((clase) => {
-              const info = CLASES_GASTO_TIENDA[clase];
-              return (
-                <li key={clase} className="rounded-xl border border-border bg-card px-4 py-3" data-clase={clase}>
-                  <div className="flex items-center justify-between gap-2">
+          {/* Qué es cada tipo y cuántos hay, en UN renglón (10-dic-2026: la
+              tabla es lo importante; la explicación de cada tipo sale al pasar
+              el cursor). Se cuentan renglones; el dinero, en Balance. */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+            <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5" data-leyenda-gastos-tienda>
+              {ORDEN_CLASES_GASTO_TIENDA.map((clase) => {
+                const info = CLASES_GASTO_TIENDA[clase];
+                return (
+                  <li key={clase} className="flex items-center gap-1.5" title={info.ayuda} data-clase={clase}>
                     <Badge variant="outline" className={info.cls}>
                       {info.etiqueta}
                     </Badge>
-                    <span className="font-mono text-lg font-semibold tabular-nums">{conteo[clase]}</span>
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">{info.ayuda}</p>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="text-xs text-muted-foreground">
-            ¿Cuánto suma cada tipo?{" "}
-            <Link
-              href={RUTAS_TIENDA.balance}
-              prefetch={false}
-              className="underline underline-offset-2 hover:text-foreground"
-            >
-              Está en {pantallaTienda("balance")} ›
-            </Link>
-          </p>
+                    <span className="font-mono text-sm font-semibold tabular-nums text-foreground">{conteo[clase]}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p>
+              ¿Cuánto suma cada tipo?{" "}
+              <Link
+                href={RUTAS_TIENDA.balance}
+                prefetch={false}
+                className="underline underline-offset-2 hover:text-foreground"
+              >
+                Está en {pantallaTienda("balance")} ›
+              </Link>
+            </p>
+          </div>
 
           {gastos.length === 0 ? (
             <EmptyState

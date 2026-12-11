@@ -12,6 +12,7 @@ export function ItemCreateButton({
   puedeAdministrarUbicaciones = false,
   margenVentaPct,
   tcHoy,
+  variant = "default",
 }: {
   categorias?: string[];
   /** Catálogo de ubicaciones; null/ausente = input de texto de siempre. */
@@ -22,11 +23,13 @@ export function ItemCreateButton({
   margenVentaPct?: number | null;
   /** T.C. oficial de hoy para la «Entrada inicial» en pesos (null = hoy no hay; ausente = no se consultó). */
   tcHoy?: number | null;
+  /** `outline` cuando en la pantalla hay otra acción principal. */
+  variant?: "default" | "outline";
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)} className="gap-2">
+      <Button onClick={() => setOpen(true)} className="gap-2" variant={variant}>
         <PlusIcon className="h-4 w-4" />
         Nuevo ítem
       </Button>

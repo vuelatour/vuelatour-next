@@ -41,7 +41,8 @@ export const ETIQUETA_UBICACION = "Ubicación";
 export const MARCA_ANTERIOR = "(anterior)";
 export const TITULO_ANTERIOR = "Elige la ubicación nueva";
 export const TEXTO_SIN_UBICACION = "Sin ubicación";
-export const ETIQUETA_FILTRO_TODAS = "Todas";
+/** La opción del filtro de la tabla (10-dic-2026: ya no lleva la etiqueta «Ubicación:» al lado). */
+export const ETIQUETA_FILTRO_TODAS_UBICACIONES = "Todas las ubicaciones";
 export const ETIQUETA_FILTRO_SIN = "Sin ubicación nueva";
 export const ETIQUETA_MOVER = "Mover a…";
 export const TITULO_DIALOGO_UBICACIONES = "Ubicaciones";

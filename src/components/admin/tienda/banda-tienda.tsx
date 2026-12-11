@@ -28,21 +28,23 @@ export function BandaTienda({ rol }: { rol: string | null }) {
   const secciones = seccionesTiendaParaRol(rol);
 
   return (
+    // UN renglón (10-dic-2026): el nombre y las pestañas. La frase de por qué
+    // va aparte quedó de ayuda al pasar el cursor: repetida en cada pantalla
+    // le quitaba alto a la tabla.
     <div
-      className="rounded-xl border border-brand-500/30 bg-brand-600/10 px-4 pt-3 pb-2.5"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-brand-500/30 bg-brand-600/10 px-3 py-2"
       data-banda-tienda
     >
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white">
-          <BuildingStorefrontIcon className="h-5 w-5" aria-hidden />
+      <div className="flex items-center gap-2" title={LEMA_TIENDA}>
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white">
+          <BuildingStorefrontIcon className="h-4 w-4" aria-hidden />
         </span>
-        <div className="min-w-0">
-          <p className="text-base font-semibold leading-tight tracking-tight text-brand-300">{NOMBRE_TIENDA}</p>
-          <p className="text-xs text-muted-foreground">{LEMA_TIENDA}</p>
-        </div>
+        <p className="text-sm font-semibold leading-tight tracking-tight text-brand-600 dark:text-brand-300">
+          {NOMBRE_TIENDA}
+        </p>
       </div>
       {secciones.length > 1 && (
-        <nav aria-label={ETIQUETA_NAVEGACION_TIENDA} className="mt-3 flex flex-wrap gap-1.5">
+        <nav aria-label={ETIQUETA_NAVEGACION_TIENDA} className="flex flex-wrap gap-1.5">
           {secciones.map((s) => {
             const esActiva = s.clave === activa;
             return (

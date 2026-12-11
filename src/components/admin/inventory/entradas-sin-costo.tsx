@@ -17,6 +17,10 @@ import {
 
 const num = (n: number) => n.toLocaleString("es-MX", { maximumFractionDigits: 3 });
 
+/** Por qué importa completar el costo (tooltip del aviso y primer renglón al abrirlo). */
+const NOTA_ENTRADAS_SIN_COSTO =
+  "Una compra en $0 no cuenta como precio de compra: si el producto no tiene otra con costo, se valúa en cero y su salida sale sin cargo al avión.";
+
 /** Fila serializable de una ENTRADA sin costo (la arma la página server). */
 export interface EntradaSinCosto {
   id: string;
@@ -121,20 +125,25 @@ export function EntradasSinCosto({ entradas, puedeEditarCosto }: EntradasSinCost
   }
 
   return (
-    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10">
+    // Cerrado es un aviso de UN renglón (10-dic-2026); abierto ocupa el ancho
+    // completo y dice por qué importa.
+    <div
+      className={`rounded-lg border border-amber-500/40 bg-amber-500/10 ${abierto ? "w-full basis-full" : ""}`}
+      data-entradas-sin-costo
+    >
       <button
         type="button"
         onClick={() => setAbierto((v) => !v)}
-        className="flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-left text-sm text-amber-700 dark:text-amber-400"
+        aria-expanded={abierto}
+        title={NOTA_ENTRADAS_SIN_COSTO}
+        className="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-xs text-amber-700 dark:text-amber-400"
       >
-        <ExclamationTriangleIcon className="h-5 w-5 shrink-0" />
+        <ExclamationTriangleIcon className="h-4 w-4 shrink-0" />
         <span className="flex-1">
           {entradas.length}{" "}
           {entradas.length === 1
             ? "entrada de bodega sin costo por completar"
             : "entradas de bodega sin costo por completar"}
-          . Una compra en $0 no cuenta como precio de compra: si el producto no tiene otra
-          con costo, se valúa en cero y su salida sale sin cargo al avión.
         </span>
         <ChevronDownIcon
           className={`h-4 w-4 shrink-0 transition-transform ${abierto ? "rotate-180" : ""}`}
@@ -143,6 +152,7 @@ export function EntradasSinCosto({ entradas, puedeEditarCosto }: EntradasSinCost
 
       {abierto && (
         <div className="border-t border-amber-500/30 bg-background/60">
+          <p className="px-3 py-2 text-xs text-amber-700 dark:text-amber-400">{NOTA_ENTRADAS_SIN_COSTO}</p>
           <DataTable
             columns={columns}
             rows={entradas}

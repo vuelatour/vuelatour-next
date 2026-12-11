@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { PERIODOS_TIENDA, type PeriodoTienda } from "@/lib/admin/inventario-utilidad";
-import { KICKER_DINERO_TIENDA, hrefPeriodoTienda, textoRangoPeriodoTienda } from "@/lib/admin/tienda-dinero";
+import { hrefPeriodoTienda, textoRangoPeriodoTienda } from "@/lib/admin/tienda-dinero";
 
 /**
  * Chips de periodo de las pantallas de dinero de Air Shop (los MISMOS tres de
@@ -33,10 +33,11 @@ export function PeriodoTiendaChips({ base, periodo }: { base: string; periodo: P
 }
 
 /**
- * Cabecera común de Balance, Ventas, Gastos y Bancos de Air Shop: renglón
- * chico + título (la MISMA palabra del menú; el nombre del módulo ya lo dice
- * la banda del marco) + para qué sirve + el periodo que se ve. A la derecha,
- * los chips de periodo y las acciones de la pantalla.
+ * Cabecera común de Balance, Ventas, Gastos y Bancos de Air Shop, COMPACTA
+ * (10-dic-2026): el título (la MISMA palabra del menú; el nombre del módulo
+ * ya lo dice la banda del marco) con el periodo que se ve en el mismo
+ * renglón, y debajo UNA línea chica de para qué sirve. A la derecha, los
+ * chips de periodo y las acciones de la pantalla.
  */
 export function CabeceraDineroTienda({
   titulo,
@@ -56,14 +57,16 @@ export function CabeceraDineroTienda({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-sm text-muted-foreground">{KICKER_DINERO_TIENDA}</p>
-        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{titulo}</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{ayuda}</p>
-        <p className="mt-1 text-xs text-muted-foreground/80" data-periodo-texto>
-          Periodo: {textoRangoPeriodoTienda(periodo, rango)}
-        </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-cabecera-tienda>
+      {/* `flex-1`: si no cabe, se parte la línea de ayuda; los botones no bajan de renglón. */}
+      <div className="min-w-[14rem] flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-xl font-semibold tracking-tight">{titulo}</h1>
+          <p className="text-sm text-muted-foreground" data-periodo-texto>
+            Periodo: {textoRangoPeriodoTienda(periodo, rango)}
+          </p>
+        </div>
+        <p className="text-xs text-muted-foreground">{ayuda}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <PeriodoTiendaChips base={base} periodo={periodo} />

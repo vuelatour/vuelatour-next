@@ -29,10 +29,12 @@ import { ItemFormDialog } from "./item-form-dialog";
 import { MovimientoDialog } from "./movimiento-dialog";
 import { tieneCostoVigenteDe } from "@/lib/admin/inventario-entrada-inicial";
 import { ETIQUETA_VENDER_A_AVION_MENU } from "@/lib/admin/tienda-dinero";
+import { ETIQUETA_VENDER_FILA, TITULO_VENDER_FILA, TITULO_VENDER_SIN_EXISTENCIAS } from "@/lib/admin/tienda-venta";
 import type { InventarioItem, InventarioUbicacion } from "@/types/inventory";
 
 interface ItemActionsProps {
-  item: InventarioItem;
+  /** Con `stock` (la lista lo trae) se dice «Hay N» y no se ofrece vender lo que no hay. */
+  item: InventarioItem & { stock?: number | string | null };
   aircraft: { id: string; matricula: string; activa?: boolean }[];
   providers: { id: string; nombre: string }[];
   categorias?: string[];
@@ -44,6 +46,11 @@ interface ItemActionsProps {
   margenVentaPct?: number | null;
   /** T.C. oficial de hoy: la salida se cobra en pesos (un precio en USD se sugiere convertido). */
   tcHoy?: number | null;
+  /**
+   * ¿Este usuario puede vender (registrar la salida)? `puedeVenderTienda` del
+   * rol; false ⇒ ni el botón ni la opción del menú (terminarían en 403).
+   */
+  puedeVender?: boolean;
 }
 
 export function ItemActions({
@@ -55,6 +62,7 @@ export function ItemActions({
   puedeAdministrarUbicaciones = false,
   margenVentaPct,
   tcHoy = null,
+  puedeVender = true,
 }: ItemActionsProps) {
   const [openEdit, setOpenEdit] = useState(false);
   const [openSalida, setOpenSalida] = useState(false);
@@ -73,15 +81,34 @@ export function ItemActions({
     });
   };
 
+  // Existencias: null = no se sabe (la fila no las trae) ⇒ se ofrece vender
+  // y el API decide, como siempre.
+  const existencia = item.stock != null && Number.isFinite(Number(item.stock)) ? Number(item.stock) : null;
+  const sinExistencias = existencia != null && !(existencia > 0);
+
   return (
-    <>
+    <div className="flex items-center justify-end gap-1">
+      {/* La venta A LA VISTA (10-dic-2026): antes solo vivía dentro del menú ⋯. */}
+      {item.activo && puedeVender && (
+        <button
+          type="button"
+          onClick={() => setOpenSalida(true)}
+          disabled={sinExistencias}
+          title={sinExistencias ? TITULO_VENDER_SIN_EXISTENCIAS : TITULO_VENDER_FILA}
+          data-vender-fila
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-brand-500/50 px-2.5 text-xs font-medium text-brand-600 dark:text-brand-300 transition-colors outline-none hover:bg-brand-600 hover:text-white focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:border-border disabled:text-muted-foreground disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+        >
+          <PaperAirplaneIcon className="h-3.5 w-3.5" aria-hidden />
+          {ETIQUETA_VENDER_FILA}
+        </button>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg hover:bg-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <EllipsisHorizontalIcon className="h-4 w-4" />
           <span className="sr-only">Acciones</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {item.activo && (
+          {item.activo && puedeVender && (
             <DropdownMenuItem onClick={() => setOpenSalida(true)} className="cursor-pointer gap-2">
               <PaperAirplaneIcon className="h-4 w-4" />
               {ETIQUETA_VENDER_A_AVION_MENU}
@@ -126,6 +153,9 @@ export function ItemActions({
         providers={providers}
         margenVentaPct={margenVentaPct}
         initialTipo="SALIDA"
+        // La cara simple de la venta: ¿a qué avión?, cantidad y precio.
+        modo="venta"
+        existencia={existencia}
         tieneCostoVigente={tieneCostoVigenteDe(item)}
         tcHoy={tcHoy}
       />
@@ -154,6 +184,6 @@ export function ItemActions({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   );
 }

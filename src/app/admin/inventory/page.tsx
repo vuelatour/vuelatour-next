@@ -21,6 +21,8 @@ import {
   type EntradaSinCosto,
 } from "@/components/admin/inventory/entradas-sin-costo";
 import { UtilidadTiendaCard } from "@/components/admin/inventory/utilidad-tienda-card";
+import { VenderAvion } from "@/components/admin/tienda/vender-avion";
+import { productoParaVenta, puedeVenderTienda, type DatosParaVender } from "@/lib/admin/tienda-venta";
 import {
   getTiendaResumen,
   listInventarioTodo,
@@ -138,6 +140,9 @@ export default async function InventoryPage({
   // «mover-ubicacion» del API: con él, el formulario del producto trae
   // «＋ Agregar ubicación…» y el engrane «Administrar ubicaciones».
   const puedeAdministrarUbicaciones = puedeEditarCosto;
+  // «Vender a un avión» = registrar la salida de bodega: mismos roles del
+  // API (ADMIN/MECANICO y Dirección). Al socio no se le ofrece.
+  const puedeVender = puedeVenderTienda(me?.rol);
   // Catálogo de ubicaciones: null = no disponible (la columna pinta el texto
   // de siempre y no hay filtro/«Mover a…»/«Ubicaciones»).
   const ubicaciones = ubicacionesRes.disponible ? ubicacionesRes.data : null;
@@ -178,71 +183,77 @@ export default async function InventoryPage({
   const providers = providersRes.data.map((p) => ({ id: p.id, nombre: p.nombre }));
   const aircraft = aircraftRes.data.map((a) => ({ id: a.id, matricula: a.matricula, activa: a.activa }));
   const bajos = items.filter((i) => i.bajo_stock).length;
+  // «Vender a un avión»: la bodega y la flota ya están aquí; el diálogo abre
+  // al instante con un recorte de cada producto (no pide nada más al API).
+  const datosVenta: DatosParaVender = {
+    productos: items.map(productoParaVenta),
+    aircraft,
+    margenVentaPct,
+    tcHoy: tc_hoy?.tc ?? null,
+  };
   // Categorías existentes (únicas) para el selector del formulario: elegir
   // una evita fragmentar el catálogo ("Aceite" vs "Aceites").
   const categorias = [...new Set(items.map((i) => i.categoria).filter(Boolean))].sort();
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-sm text-muted-foreground">Bodega</p>
-          {/* DOS pantallas (6-nov-2026, pedido del dueño): aquí la bodega;
-              las compras y sus pagos, en «Compras». Desde el 10-dic-2026 las
-              dos viven dentro del marco de Air Shop (`inventory/layout.tsx`),
-              que ya dice el nombre del módulo: aquí solo el de la pantalla. */}
-          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Inventario</h1>
+    // PANTALLA COMPACTA (10-dic-2026, pedido del cliente con la captura de
+    // esta pantalla: «tenemos muchos componentes que usan mucho espacio, y lo
+    // más importante son las tablas»). Arriba de la tabla quedan TRES
+    // renglones: título + cifras + acciones, la franja de utilidad y los
+    // avisos. El nombre del módulo ya lo dice la banda de Air Shop.
+    <div className="space-y-3" data-pantalla-tienda="inventario">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {/* `flex-1`: si no cabe, se parte la línea de cifras, no bajan los botones. */}
+        <div className="min-w-[12rem] flex-1">
+          <h1 className="text-xl font-semibold leading-tight tracking-tight">Inventario</h1>
           {/* Con la bodega sin cargar NO se pinta ni un número: "0 ítems ·
               valorizado $0.00" se leería como bodega vacía. */}
           {!bodega.ok ? (
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground">
               No se pudo cargar la bodega; los totales aparecen al reintentar.
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground">
               {count} {count === 1 ? "ítem activo" : "ítems activos"} ·{" "}
               <span title={tieneUsdSinTc(valorizado) ? TITULO_VALOR_SIN_TC : undefined}>
                 {textoValorizadoConTc(valorizado, { tcHoy: tc_hoy?.tc ?? null, reglaCosto: regla_costo })}
               </span>
-              . Lo que se le vende a un avión se le carga al registrar la venta.
             </p>
           )}
-          <p className="text-xs text-muted-foreground/80 mt-1">
-            Toca un producto para ver sus compras, sus ventas y el resumen por día.{" "}
-            {/* Lo que se compra y lo que se paga vive en su propia pantalla
-                (6-nov-2026): aquí solo el enlace. */}
-            <Link
-              href="/admin/inventory/compras"
-              prefetch={false}
-              className="underline underline-offset-2 hover:text-foreground"
-              data-enlace-compras-tienda
-            >
-              Ir a Compras ›
-            </Link>
-          </p>
-          {/* Por qué el valorizado en pesos puede verse en cero: casi toda la
-              bodega se capturó en dólares sin tipo de cambio. */}
-          {bodega.ok && tieneUsdSinTc(valorizado) && (
-            <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">{NOTA_VALOR_SIN_TC}</p>
-          )}
         </div>
-        <div className="flex gap-2 flex-wrap">
-          {/* «Compra directa», «Registrar compra» e «Importar PDF» viven en
-              «Compras» (6-nov-2026). Los exports Valorizado/Cardex se retiraron
-              de aquí; desde el 10-dic-2026 el reporte de la tienda es el Excel
-              de Air Shop → Balance (el Balance general de VuelaTour ya no trae
-              la hoja Inventario); el cardex por ítem sigue en el detalle
-              ("Cardex (Excel)"). */}
-          {puedeAltaMasiva && <ItemBulkUploadDialog />}
-          <ItemCreateButton
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Lector de código de barras: abre el producto (o su caja) al
+              instante; si el código no existe, ofrece darlo de alta con él. */}
+          <CodigoSearch
+            compacto
             categorias={categorias}
             ubicaciones={ubicaciones}
             puedeAdministrarUbicaciones={puedeAdministrarUbicaciones}
             margenVentaPct={margenVentaPct}
             tcHoy={tcHoyAlta}
           />
+          {/* «Compra directa», «Registrar compra» e «Importar PDF» viven en
+              «Compras» (6-nov-2026); el reporte de la tienda es el Excel de
+              Air Shop → Balance y el cardex por ítem sigue en su detalle. */}
+          {puedeAltaMasiva && <ItemBulkUploadDialog />}
+          <ItemCreateButton
+            variant="outline"
+            categorias={categorias}
+            ubicaciones={ubicaciones}
+            puedeAdministrarUbicaciones={puedeAdministrarUbicaciones}
+            margenVentaPct={margenVentaPct}
+            tcHoy={tcHoyAlta}
+          />
+          {/* LA acción de la pantalla: vender, en dos pasos (pieza → avión). */}
+          {bodega.ok && puedeVender && <VenderAvion datos={datosVenta} />}
         </div>
       </div>
+
+      {/* Por qué el valorizado en pesos puede verse en cero: casi toda la
+          bodega se capturó en dólares sin tipo de cambio. */}
+      {bodega.ok && tieneUsdSinTc(valorizado) && (
+        <p className="text-xs text-amber-700 dark:text-amber-400">{NOTA_VALOR_SIN_TC}</p>
+      )}
 
       {/* Catálogos que no cargaron (proveedores, aeronaves…): los selectores
           salen cortos y la pantalla lo DICE, en vez de fingir que no hay. */}
@@ -265,30 +276,25 @@ export default async function InventoryPage({
           rango={rango}
           margenVentaPct={margenVentaPct}
           ubicacionesIds={ubicaciones ? ubicaciones.map((u) => u.id) : null}
-        />
+        >
+          {/* Avisos de la pantalla, en el MISMO renglón que los de la
+              utilidad: stock bajo (lleva a verlos primero) y las entradas de
+              la carga masiva a $0 (se abre para completar el precio real,
+              mismo diálogo que en el cardex del ítem). */}
+          {bajos > 0 && (
+            <Link
+              href="/admin/inventory?orden=se-acaban"
+              prefetch={false}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-400"
+              data-aviso-stock-bajo
+            >
+              <ExclamationTriangleIcon className="h-4 w-4 shrink-0" />
+              {bajos} {bajos === 1 ? "ítem está" : "ítems están"} por debajo del stock mínimo · ver primero
+            </Link>
+          )}
+          <EntradasSinCosto entradas={entradasSinCosto} puedeEditarCosto={puedeEditarCosto} />
+        </UtilidadTiendaCard>
       )}
-
-      {/* Lector de código de barras: abre el producto (o su caja) al instante;
-          si el código no existe, ofrece darlo de alta ya con ese código. */}
-      <CodigoSearch
-        categorias={categorias}
-        ubicaciones={ubicaciones}
-        puedeAdministrarUbicaciones={puedeAdministrarUbicaciones}
-        margenVentaPct={margenVentaPct}
-        tcHoy={tcHoyAlta}
-      />
-
-      {bajos > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
-          <ExclamationTriangleIcon className="h-5 w-5 shrink-0" />
-          {bajos} {bajos === 1 ? "ítem está" : "ítems están"} por debajo del stock mínimo.
-        </div>
-      )}
-
-      {/* Entradas de la carga masiva a $0: el cliente les completa el precio
-          real desde aquí (mismo diálogo que en el cardex del ítem). */}
-      <EntradasSinCosto entradas={entradasSinCosto} puedeEditarCosto={puedeEditarCosto} />
-
 
       {!bodega.ok ? (
         // La bodega NO se pudo leer: tarjeta de error con reintento. Jamás el
@@ -329,6 +335,7 @@ export default async function InventoryPage({
               margenVentaPct={margenVentaPct}
               tcHoy={tc_hoy?.tc ?? null}
               puedeAdministrarUbicaciones={puedeAdministrarUbicaciones}
+              puedeVender={puedeVender}
               filtroUbicacionInicial={filtroUbicacionInicial}
             />
           </CardContent>

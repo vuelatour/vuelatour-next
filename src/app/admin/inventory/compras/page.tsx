@@ -106,17 +106,17 @@ export default async function ComprasPage({
   const compras = filtrarComprasPorPestana(comprasRes.data, filtro);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4" data-pantalla-tienda="compras">
       {/* PANTALLA PROPIA (6-nov-2026, pedido del dueño: «separar en dos
           pantallas el inventario y las compras o gastos de la tienda»): entra
           desde el menú; el inventario (existencias y salidas) es la otra. */}
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          {/* El marco de Air Shop ya dice el nombre del módulo (10-dic-2026):
-              aquí solo la pantalla, con la misma palabra del menú. */}
-          <p className="text-sm text-muted-foreground">Lo que la tienda compra</p>
-          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Compras</h1>
-          <p className="text-sm text-muted-foreground mt-1" data-ayuda-pantalla>
+      <div className="flex items-center justify-between gap-x-4 gap-y-2 flex-wrap">
+        <div className="min-w-0">
+          {/* Cabecera COMPACTA (10-dic-2026): el marco de Air Shop ya dice el
+              nombre del módulo; aquí la pantalla, con la misma palabra del
+              menú, y la ayuda en letra chica para dejarle el alto a la tabla. */}
+          <h1 className="text-xl font-semibold tracking-tight">Compras</h1>
+          <p className="max-w-4xl text-xs text-muted-foreground" data-ayuda-pantalla>
             {AYUDA_PANTALLA_COMPRAS_TIENDA}{" "}
             <Link
               href="/admin/inventory"
@@ -127,7 +127,7 @@ export default async function ComprasPage({
               Ir al inventario ›
             </Link>
           </p>
-          <p className="text-xs text-muted-foreground/80 mt-1" data-ayuda-flujo>
+          <p className="max-w-4xl text-xs text-muted-foreground/80" data-ayuda-flujo>
             {AYUDA_FLUJO_COMPRAS}
           </p>
         </div>

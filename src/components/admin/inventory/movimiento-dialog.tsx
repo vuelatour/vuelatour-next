@@ -86,6 +86,22 @@ import {
   destinoDeReparto,
   resumenReparto,
 } from "@/lib/admin/inventario-cantidad";
+import {
+  AYUDA_AVION,
+  BOTON_NINGUNO,
+  BOTON_REGISTRANDO_VENTA,
+  BOTON_REGISTRAR_VENTA,
+  BOTON_TODA_LA_FLOTA,
+  ETIQUETA_MAS_OPCIONES,
+  MENSAJE_FALTA_AVION,
+  PREGUNTA_AVION,
+  TEXTO_SIN_FLOTA,
+  TITULO_VENDER,
+  resumenDestinoVenta,
+  textoExistencia,
+  textoVentaRegistrada,
+} from "@/lib/admin/tienda-venta";
+import { cn } from "@/lib/utils";
 import type { MovimientoFormValues } from "@/app/admin/inventory/schema";
 import { Field } from "@/components/admin/form-field";
 import type { GastoCandidatoCompra } from "@/types/compras";
@@ -150,6 +166,20 @@ interface MovimientoDialogProps {
   ubicaciones?: InventarioUbicacion[] | null;
   ubicacionPrincipalId?: string | null;
   stockPorUbicacion?: StockUbicacion[] | null;
+  /**
+   * MODO VENTA (10-dic-2026, `lib/admin/tienda-venta.ts`): el MISMO diálogo
+   * y el MISMO envío de una SALIDA, con la cara de «Vender a un avión»:
+   * sin selector de tipo, primero «¿a qué avión?» (uno, varios o toda la
+   * flota, tocando matrículas), luego cantidad y precio, y lo demás
+   * plegado. Ausente = el «Movimiento de cardex» de siempre.
+   */
+  modo?: "movimiento" | "venta";
+  /** Modo venta: renglón de arriba (la pieza elegida y «Cambiar pieza»). */
+  encabezadoVenta?: React.ReactNode;
+  /** Modo venta: existencias de la pieza, para decir «Hay 9 qt». */
+  existencia?: number | null;
+  /** Se llama tras registrar con éxito (antes de cerrar). */
+  alRegistrar?: () => void;
 }
 
 /** Entrada sin costo esperando confirmación: el cuerpo YA armado (USD 0). */
@@ -177,8 +207,17 @@ export function MovimientoDialog({
   ubicaciones = null,
   ubicacionPrincipalId = null,
   stockPorUbicacion = null,
+  modo = "movimiento",
+  encabezadoVenta,
+  existencia = null,
+  alRegistrar,
 }: MovimientoDialogProps) {
   const [pending, startTransition] = useTransition();
+  // Modo venta: siempre SALIDA y siempre por matrículas marcadas (una ⇒ a
+  // ese avión; todas ⇒ flota; algunas ⇒ `aeronave_ids`): el mismo camino
+  // de la salida repartida, sin la casilla.
+  const esVenta = modo === "venta";
+  const tipoInicial: MovimientoFormValues["tipo"] | undefined = esVenta ? "SALIDA" : initialTipo;
   // Bodegas (27-oct-2026): con catálogo se ofrece elegir la bodega del
   // movimiento y el tipo «Traspaso entre bodegas».
   const conBodegas = !!ubicaciones && ubicaciones.length > 0;
@@ -241,18 +280,20 @@ export function MovimientoDialog({
     setValue,
     formState: { errors },
   } = useForm<MovimientoFormValues>({
-    defaultValues: defaults(initialTipo, preseleccionado, ventaInicial),
+    defaultValues: defaults(tipoInicial, preseleccionado, ventaInicial, esVenta),
   });
 
   useEffect(() => {
     if (!open) return;
-    reset(defaults(initialTipo, preseleccionado, ventaInicialSalida({ precioVenta, precioVentaMoneda, tcHoy })));
+    reset(
+      defaults(tipoInicial, preseleccionado, ventaInicialSalida({ precioVenta, precioVentaMoneda, tcHoy }), esVenta),
+    );
     setSinCosto(null);
     setSinCostoAbierto(false);
     setVincularGasto(false);
     setGasto(null);
     setMarcadas([]);
-  }, [open, reset, initialTipo, preseleccionado, precioVenta, precioVentaMoneda, tcHoy]);
+  }, [open, reset, tipoInicial, esVenta, preseleccionado, precioVenta, precioVentaMoneda, tcHoy]);
 
   const tipo = watch("tipo");
   const esSalida = tipo === "SALIDA";
@@ -309,7 +350,7 @@ export function MovimientoDialog({
     if (values.tipo === "SALIDA" && values.para_flota === true) {
       const destino = destinoDeReparto(flota, marcadas);
       if (destino.tipo === "ERROR") {
-        toast.error(destino.mensaje);
+        toast.error(esVenta ? MENSAJE_FALTA_AVION : destino.mensaje);
         return;
       }
       if (destino.tipo === "UNA") {
@@ -436,7 +477,9 @@ export function MovimientoDialog({
           ctx.cantidadSinCosto != null
             ? textoEntradaRegistradaSinCosto(ctx.cantidadSinCosto)
             : esSalida && result.data
-              ? textoSalidaRegistrada(result.data, ctx.paraFlota ? null : ctx.matricula)
+              ? esVenta
+                ? textoVentaRegistrada(textoSalidaRegistrada(result.data, ctx.paraFlota ? null : ctx.matricula))
+                : textoSalidaRegistrada(result.data, ctx.paraFlota ? null : ctx.matricula)
               : esTraspaso && result.data
                 ? textoTraspasoRegistrado({
                     cantidad: Number(result.data.cantidad),
@@ -463,6 +506,7 @@ export function MovimientoDialog({
             { duration: 10000 },
           );
         }
+        alRegistrar?.();
         onOpenChange(false);
       } else if (result.fieldErrors) {
         const firstField = Object.keys(result.fieldErrors)[0];
@@ -483,36 +527,130 @@ export function MovimientoDialog({
     ? textoEquivalenteUsdVenta({ venta: watch("venta_unitaria"), moneda: watch("venta_moneda"), tcHoy })
     : null;
 
+  // Bodega del movimiento (27-oct-2026, API 0.0.111): vacío = la principal
+  // del producto. En modo venta va plegada en «Más opciones».
+  const campoBodega =
+    conBodegas && !esTraspaso ? (
+      <Field label={ETIQUETA_BODEGA} hint={HINT_BODEGA}>
+        <SearchableSelect
+          options={opcionesOrigen}
+          value={watch("ubicacion_id")}
+          onChange={(v) => setValue("ubicacion_id", v)}
+          placeholder={OPCION_BODEGA_PRINCIPAL}
+        />
+      </Field>
+    ) : null;
+  const camposFechaYNotas = (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Fecha" error={errors.fecha_movimiento?.message}>
+          <Input type="date" {...register("fecha_movimiento")} />
+        </Field>
+        <Field label="Referencia" hint="No. orden / factura">
+          <Input {...register("referencia")} />
+        </Field>
+      </div>
+
+      <Field label="Notas">
+        <Textarea rows={2} {...register("notas")} />
+      </Field>
+    </>
+  );
+  const matriculasMarcadas = flota.filter((a) => marcadas.includes(a.id)).map((a) => a.matricula);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Movimiento de cardex</DialogTitle>
-          <DialogDescription>{itemNombre}</DialogDescription>
+          <DialogTitle>{esVenta ? TITULO_VENDER : "Movimiento de cardex"}</DialogTitle>
+          <DialogDescription>
+            {itemNombre}
+            {esVenta && existencia != null && (
+              <span data-existencia-venta> · {textoExistencia(existencia, unidad)}</span>
+            )}
+          </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={onSubmit} className="space-y-4">
-          <Field label="Tipo" required>
-            <SearchableSelect
-              options={tipos}
-              value={tipo}
-              onChange={(v) => setValue("tipo", v as MovimientoFormValues["tipo"])}
-              placeholder="Tipo de movimiento"
-            />
-          </Field>
+        <form onSubmit={onSubmit} className="space-y-4" data-modo-movimiento={modo}>
+          {esVenta && encabezadoVenta}
 
-          {/* Bodega del movimiento (27-oct-2026, API 0.0.111): vacío = la
-              principal del producto. En un TRASPASO, de dónde a dónde. */}
-          {conBodegas && !esTraspaso && (
-            <Field label={ETIQUETA_BODEGA} hint={HINT_BODEGA}>
+          {/* MODO VENTA: lo primero es a quién. Se tocan matrículas: una ⇒
+              se le carga completa; varias ⇒ partes iguales; todas ⇒ flota. */}
+          {esVenta && (
+            <fieldset className="space-y-2" data-venta-aviones>
+              <legend className="text-sm font-medium">{PREGUNTA_AVION}</legend>
+              {flota.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{TEXTO_SIN_FLOTA}</p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {flota.map((a) => {
+                      const marcada = marcadas.includes(a.id);
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          aria-pressed={marcada}
+                          data-matricula-venta={a.matricula}
+                          onClick={() =>
+                            setMarcadas((prev) =>
+                              prev.includes(a.id) ? prev.filter((id) => id !== a.id) : [...prev, a.id],
+                            )
+                          }
+                          className={cn(
+                            "inline-flex h-10 min-w-24 cursor-pointer items-center justify-center rounded-lg border px-3 text-sm font-medium tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            marcada
+                              ? "border-brand-500 bg-brand-600 text-white"
+                              : "border-border bg-background text-foreground hover:border-brand-500/60",
+                          )}
+                        >
+                          {a.matricula}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-muted-foreground" data-resumen-venta>
+                      {matriculasMarcadas.length === 0
+                        ? AYUDA_AVION
+                        : resumenDestinoVenta(matriculasMarcadas, flota.length)}
+                    </p>
+                    <div className="flex gap-3 text-xs">
+                      <button
+                        type="button"
+                        className="cursor-pointer underline underline-offset-2 hover:text-foreground"
+                        onClick={() => setMarcadas(flota.map((a) => a.id))}
+                      >
+                        {BOTON_TODA_LA_FLOTA}
+                      </button>
+                      {matriculasMarcadas.length > 0 && (
+                        <button
+                          type="button"
+                          className="cursor-pointer underline underline-offset-2 hover:text-foreground"
+                          onClick={() => setMarcadas([])}
+                        >
+                          {BOTON_NINGUNO}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </fieldset>
+          )}
+
+          {!esVenta && (
+            <Field label="Tipo" required>
               <SearchableSelect
-                options={opcionesOrigen}
-                value={watch("ubicacion_id")}
-                onChange={(v) => setValue("ubicacion_id", v)}
-                placeholder={OPCION_BODEGA_PRINCIPAL}
+                options={tipos}
+                value={tipo}
+                onChange={(v) => setValue("tipo", v as MovimientoFormValues["tipo"])}
+                placeholder="Tipo de movimiento"
               />
             </Field>
           )}
+
+          {!esVenta && campoBodega}
           {esTraspaso && (
             <div className="space-y-3 rounded-lg border border-border p-3" data-traspaso-bodegas="">
               <div className="grid grid-cols-2 gap-3">
@@ -766,7 +904,9 @@ export function MovimientoDialog({
               </label>
               {/* Aceites/consumibles de flota: el cargo (precio o costo +
                   margen) se prorratea en partes iguales entre los aviones
-                  activos (un gasto por avión). */}
+                  activos (un gasto por avión). En modo venta el destino ya
+                  se eligió arriba tocando matrículas. */}
+              {!esVenta && (
               <label className="flex items-center gap-2 text-sm cursor-pointer">
                 <input
                   type="checkbox"
@@ -787,7 +927,8 @@ export function MovimientoDialog({
                   <span className="text-xs text-muted-foreground">{HINT_REPARTIR}</span>
                 </span>
               </label>
-              {watch("para_flota") && (
+              )}
+              {!esVenta && watch("para_flota") && (
                 <fieldset className="space-y-2 rounded-lg border border-border p-3" data-reparto-matriculas>
                   <legend className="px-1 text-sm font-medium">{ETIQUETA_LISTA_MATRICULAS}</legend>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
@@ -830,7 +971,7 @@ export function MovimientoDialog({
                   </div>
                 </fieldset>
               )}
-              {!watch("para_flota") && (
+              {!esVenta && !watch("para_flota") && (
                 <Field
                   label="Avión (se le carga la pieza)"
                   required
@@ -883,25 +1024,34 @@ export function MovimientoDialog({
             </Field>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Fecha" error={errors.fecha_movimiento?.message}>
-              <Input type="date" {...register("fecha_movimiento")} />
-            </Field>
-            <Field label="Referencia" hint="No. orden / factura">
-              <Input {...register("referencia")} />
-            </Field>
-          </div>
-
-          <Field label="Notas">
-            <Textarea rows={2} {...register("notas")} />
-          </Field>
+          {esVenta ? (
+            // Lo que casi nunca se toca al vender va plegado: la fecha es
+            // hoy y la bodega, la principal del producto.
+            <details className="rounded-lg border border-border px-3 py-2" data-venta-mas-opciones>
+              <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
+                {ETIQUETA_MAS_OPCIONES}
+              </summary>
+              <div className="space-y-4 pt-3">
+                {campoBodega}
+                {camposFechaYNotas}
+              </div>
+            </details>
+          ) : (
+            camposFechaYNotas
+          )}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Registrando…" : "Registrar movimiento"}
+            <Button type="submit" disabled={pending} data-registrar-movimiento={modo}>
+              {esVenta
+                ? pending
+                  ? BOTON_REGISTRANDO_VENTA
+                  : BOTON_REGISTRAR_VENTA
+                : pending
+                  ? "Registrando…"
+                  : "Registrar movimiento"}
             </Button>
           </DialogFooter>
         </form>
@@ -971,13 +1121,15 @@ function defaults(
   tipo: MovimientoFormValues["tipo"] = "ENTRADA",
   empaqueId = "",
   venta: { venta_unitaria: string; venta_moneda: "MXN" | "USD" } = { venta_unitaria: "", venta_moneda: "MXN" },
+  /** Modo venta: el destino SIEMPRE sale de las matrículas marcadas. */
+  porMatriculas = false,
 ): MovimientoFormValues {
   return {
     tipo,
     cantidad: "",
     empaque_id: empaqueId,
     cantidad_empaques: "",
-    para_flota: false,
+    para_flota: porMatriculas,
     // Pesos por default: es la moneda operativa del cliente (USD para
     // compras tipo Aircraft Spruce).
     moneda: "MXN",

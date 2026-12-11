@@ -11,10 +11,10 @@ import { TEXTO_DINERO_TIENDA_SIN_PERMISO, TITULO_DINERO_TIENDA_SIN_PERMISO } fro
  */
 export function DineroTiendaSinPermiso({ seccion, titulo }: { seccion: string; titulo: string }) {
   return (
-    <div className="space-y-6" data-dinero-tienda-sin-permiso>
-      <div>
+    <div className="space-y-3" data-dinero-tienda-sin-permiso>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">{titulo}</h1>
         <p className="text-sm text-muted-foreground">{seccion}</p>
-        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">{titulo}</h1>
       </div>
       <EmptyState
         icon={LockClosedIcon}

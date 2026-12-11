@@ -85,7 +85,7 @@ export default async function BancosTiendaPage({
   const puedeConciliar = rolVeRuta(me.rol, HREF_CONCILIACION, me.permisos);
 
   return (
-    <div className="space-y-6" data-pantalla-tienda="bancos">
+    <div className="space-y-3" data-pantalla-tienda="bancos">
       <CabeceraDineroTienda
         titulo={TITULO_BANCOS_TIENDA}
         ayuda={AYUDA_BANCOS_TIENDA}
@@ -109,36 +109,30 @@ export default async function BancosTiendaPage({
         <TarjetaErrorCarga titulo={TITULO_GASTOS_TIENDA_NO_CARGARON} />
       ) : (
         <>
-          <dl className="grid gap-3 sm:grid-cols-2" data-contadores-banco>
-            <div
-              className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3"
-              data-contador="conciliados"
-            >
+          {/* Los dos contadores en UN renglón (10-dic-2026): la tabla es lo importante. */}
+          <dl
+            className="flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-xl border border-border bg-card px-4 py-2"
+            data-contadores-banco
+          >
+            <div className="flex flex-wrap items-baseline gap-x-2" data-contador="conciliados">
               <dt className="text-xs uppercase tracking-wider text-muted-foreground">Conciliados</dt>
-              <dd className="mt-1 font-mono text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+              <dd className="font-mono text-base font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                 {contadores.conciliados}
               </dd>
-              <p className="mt-1 text-xs text-muted-foreground">Ya cruzaron con el estado de cuenta.</p>
+              <p className="text-xs text-muted-foreground">Ya cruzaron con el estado de cuenta.</p>
             </div>
-            <div
-              className={
-                contadores.porConciliar > 0
-                  ? "rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3"
-                  : "rounded-xl border border-border bg-card px-4 py-3"
-              }
-              data-contador="por-conciliar"
-            >
+            <div className="flex flex-wrap items-baseline gap-x-2" data-contador="por-conciliar">
               <dt className="text-xs uppercase tracking-wider text-muted-foreground">Por conciliar</dt>
               <dd
                 className={
                   contadores.porConciliar > 0
-                    ? "mt-1 font-mono text-2xl font-semibold tabular-nums text-rose-600 dark:text-rose-400"
-                    : "mt-1 font-mono text-2xl font-semibold tabular-nums"
+                    ? "font-mono text-base font-semibold tabular-nums text-rose-600 dark:text-rose-400"
+                    : "font-mono text-base font-semibold tabular-nums"
                 }
               >
                 {contadores.porConciliar}
               </dd>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {["Falta encontrar su cargo en el banco.", notaParcialesBanco(contadores)].filter(Boolean).join(" ")}
               </p>
             </div>
