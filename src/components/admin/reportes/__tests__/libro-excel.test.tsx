@@ -340,7 +340,7 @@ describe("styles/libro-excel.css: el alto del marco", () => {
 
   it("la vista «pantalla» mide contra 100dvh con el offset documentado y un mínimo de 60vh; sin la prop, el marco de siempre", () => {
     expect(css).toMatch(
-      /\.xl-libro--pantalla \.xl-marco\s*\{[^}]*max-height:\s*calc\(100dvh - var\(--xl-pantalla-offset, \d+px\)\);[^}]*min-height:\s*60vh;/,
+      /\.xl-libro--pantalla \.xl-marco\s*\{[^}]*max-height:\s*calc\(100dvh - var\(--xl-pantalla-offset, \d+px\)\);[^}]*min-height:\s*var\(--xl-pantalla-min, 60vh\);/,
     );
     // La cuenta del offset está escrita junto a la regla (de la barra superior
     // del shell a las pestañas) y cierra con el MISMO número que el fallback:

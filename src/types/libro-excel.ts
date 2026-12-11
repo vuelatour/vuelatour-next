@@ -194,3 +194,16 @@ export interface BalanceAvionLibroResponse {
   hasta: string;
   archivo: string;
 }
+
+/**
+ * `GET /v1/inventory/tienda/balance/libro?desde&hasta` (11-dic-2026, API
+ * 0.0.161): el balance de la tienda como libro. `desde`/`hasta` en `null` =
+ * todo el historial (la tienda no lleva el piso del inicio oficial).
+ */
+export interface TiendaBalanceLibroResponse {
+  libro: LibroExcel;
+  desde: string | null;
+  hasta: string | null;
+  /** Nombre con el que bajaría el .xlsx de ese mismo libro. */
+  archivo: string;
+}

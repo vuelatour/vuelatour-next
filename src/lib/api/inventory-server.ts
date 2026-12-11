@@ -11,6 +11,7 @@ import type {
   TiendaResumen,
   TiendaVentas,
 } from "@/types/inventory";
+import type { TiendaBalanceLibroResponse } from "@/types/libro-excel";
 
 export interface ListInventarioQuery {
   q?: string;
@@ -205,6 +206,24 @@ export async function getTiendaResumen(
  */
 export function getTiendaBalance(query: { desde?: string; hasta?: string } = {}) {
   return apiServer<TiendaBalance>("/v1/inventory/tienda/balance", {
+    searchParams: query as Record<string, string | undefined>,
+    cache: "no-store",
+  });
+}
+
+/** El balance de la tienda como LIBRO (misma ruta de la descarga + `/libro`). */
+export const RUTA_LIBRO_BALANCE_TIENDA = "/v1/inventory/tienda/balance/libro";
+
+/**
+ * BALANCE DE AIR SHOP COMO LIBRO JSON, para verlo en pantalla como el Excel
+ * (11-dic-2026, API 0.0.161, invariante 154 del API). Es el MISMO libro de
+ * `tienda/balance.xlsx` (mismo payload en el API, mismo libro en pyservices):
+ * mismas hojas, números y colores; mismos parámetros y mismos roles que la
+ * descarga. Sin fechas = todo el historial. LANZA si falla: quien la llama
+ * lee el error con `errorVistaBalanceTienda`.
+ */
+export function getTiendaBalanceLibro(query: { desde?: string; hasta?: string } = {}) {
+  return apiServer<TiendaBalanceLibroResponse>(RUTA_LIBRO_BALANCE_TIENDA, {
     searchParams: query as Record<string, string | undefined>,
     cache: "no-store",
   });

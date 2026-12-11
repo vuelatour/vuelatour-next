@@ -33,9 +33,24 @@ export const SIN_DATO = "—";
 /** Parámetro del periodo en la URL (el mismo de Inventario). */
 export const PARAM_PERIODO_TIENDA = "periodo";
 
-/** Enlace de un chip de periodo: el default («Todo») no se escribe en la URL. */
-export function hrefPeriodoTienda(base: string, periodo: PeriodoTienda): string {
-  return periodo === PERIODO_TIENDA_DEFAULT ? base : `${base}?${PARAM_PERIODO_TIENDA}=${periodo}`;
+/**
+ * Enlace de un chip de periodo: el default («Todo») no se escribe en la URL.
+ * `conservar` (11-dic-2026) son los OTROS parámetros de la pantalla que el
+ * chip no debe perder (la vista del Balance: `{ vista: "excel" }`); van
+ * después del periodo y los vacíos no se escriben. Sin él, la URL de siempre.
+ */
+export function hrefPeriodoTienda(
+  base: string,
+  periodo: PeriodoTienda,
+  conservar?: Readonly<Record<string, string | null | undefined>>,
+): string {
+  const q = new URLSearchParams();
+  if (periodo !== PERIODO_TIENDA_DEFAULT) q.set(PARAM_PERIODO_TIENDA, periodo);
+  for (const [k, v] of Object.entries(conservar ?? {})) {
+    if (v && k !== PARAM_PERIODO_TIENDA) q.set(k, v);
+  }
+  const txt = q.toString();
+  return txt ? `${base}?${txt}` : base;
 }
 
 /** «este mes (hasta hoy) · 01/12/2026 – 10/12/2026» / «todo el historial». */

@@ -14698,3 +14698,67 @@ vivía escondida en el menú ⋯ de cada producto, dentro del diálogo genérico
   tema oscuro y claro): las seis pantallas y la venta completa a una
   matrícula, a tres y a toda la flota, con el cuerpo que viajó al API en cada
   caso. No se vio con datos reales ni con sesión.
+
+## Air Shop → Balance: «Resumen» y «Vista Excel» (11-dic-2026, API 0.0.161, invariante 154 del API)
+
+Pedido del cliente sobre Air Shop → Balance: «no compactes las otras
+pantallas, así están bien las demás; en la tienda, en el balance, falta la
+vista como en Excel como se ve en los otros balances».
+
+- **Las pantallas FUERA de Air Shop NO se compactan.** La regla «pantallas
+  compactas» de la sección anterior es SOLO del módulo de la tienda: el resto
+  del panel se queda como está (dicho por el cliente el 11-dic-2026).
+- **Dos vistas, una URL** (`?vista=excel`; el default «Resumen» no se
+  escribe): control «Resumen | Vista Excel» en la cabecera
+  (`tienda/vista-balance-chips.tsx`). Los chips de periodo conservan la vista
+  y los de vista conservan el periodo (`hrefPeriodoTienda(base, periodo,
+  conservar)` + `hrefBalanceTienda`). Un valor desconocido de `vista` se
+  ignora (Resumen). Catálogo, textos, enlaces y errores salen SOLO de
+  `lib/admin/tienda-balance-vista.ts` (PURO).
+- **Es el MISMO libro de «Descargar Excel»**: `GET
+  /v1/inventory/tienda/balance/libro` (`getTiendaBalanceLibro`,
+  `RUTA_LIBRO_BALANCE_TIENDA`) devuelve `{libro, desde, hasta, archivo}` con
+  el libro que pyservices arma UNA vez (`POST /pdf/tabla-libro`; el API usa el
+  mismo payload para el .xlsx y para la pantalla). Se pinta con el
+  `LibroExcel` de los balances de los aviones en modo `pantalla`
+  (`tienda/balance-tienda-libro.tsx`): cuatro hojas (Resumen, Ventas, Gastos,
+  Inventario), `claveAnchos="tienda"` (sus anchos no se mezclan con los de
+  los aviones). **El panel no calcula ni reordena nada.**
+- **Cada vista pide SOLO lo suyo**: la rama del Excel sale ANTES de
+  `principal(getTiendaBalance(...))`, así que en la Vista Excel no se pide el
+  resumen y en el Resumen no se pide el libro (una consulta por pantalla). El
+  candado de rol (`puedeVerDineroTienda`) va antes de las dos.
+- **La descarga**: en el Resumen, el botón de siempre; en la Vista Excel va en
+  la barra del libro (`descargaLibroBalanceTienda`: misma ruta, mismo archivo,
+  mismo periodo) y no se repite en la cabecera.
+- **Errores del libro, sin tumbar la pantalla** (`errorVistaBalanceTienda`,
+  por STATUS): 401/403 ⇒ «No tienes acceso a este libro»; 404 «Cannot GET» ⇒
+  «Disponible cuando se actualice el servidor» (API previo a 0.0.161); 400 ⇒
+  «El periodo no es válido» con el mensaje del API; lo demás (502 de
+  pyservices, red) ⇒ `TarjetaErrorCarga` «No se pudo armar el libro». Todos
+  ofrecen «Ver el resumen» y, salvo el de permiso, «Descargar Excel». Nunca un
+  libro vacío cuando la carga falló.
+- **El alto** (`CLASE_VISTA_EXCEL` de la página): `--xl-pantalla-offset`
+  MEDIDO en Chrome con los tres periodos (500 teléfono · 360 sm/md · 368 lg ·
+  308 xl; ~82 px más que el balance de los aviones por la banda y la cabecera
+  de la tienda) y `--xl-pantalla-min: 280px`. Esa variable es NUEVA en
+  `styles/libro-excel.css` (`min-height: var(--xl-pantalla-min, 60vh)`): sin
+  fijarla vale el 60vh de siempre, así que los balances de los aviones no
+  cambian. Hacía falta porque con 60vh, en una laptop (ventana de ~657 px de
+  alto), las pestañas de las hojas quedaban debajo del borde y nadie
+  descubriría las otras hojas. Si la cabecera o la banda cambian de alto, se
+  vuelve a medir. La ayuda de la vista es CORTA a propósito (un renglón).
+- `export const maxDuration = 60` en la página: el libro espera a pyservices
+  (el API le da 30 s).
+- **Orden de deploy**: pyservices `d095db8` → API 0.0.161 → panel. Con el
+  panel nuevo y un API previo, la Vista Excel dice «Disponible cuando se
+  actualice el servidor» y el Resumen sigue igual.
+- Pruebas: `lib/admin/__tests__/tienda-balance-vista.test.tsx` (catálogo y
+  URL, enlaces, chips pintados, descarga, errores por status, cableado de la
+  página y del componente) y el ajuste de una línea en
+  `reportes/__tests__/libro-excel.test.tsx` (la regla del mínimo). Visto en
+  Chrome con el arnés (API simulado y un libro armado con el código REAL de
+  pyservices): las cuatro hojas, el cambio de vista y de periodo, los cuatro
+  errores y 16 tamaños de ventana × 3 periodos sin desplazamiento de página
+  (solo en un teléfono de 360×740 gana el mínimo y la página se mueve ~37 px).
+  No se vio con datos reales ni con sesión.

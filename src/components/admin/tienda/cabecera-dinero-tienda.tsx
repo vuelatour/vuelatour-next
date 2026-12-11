@@ -6,9 +6,19 @@ import { hrefPeriodoTienda, textoRangoPeriodoTienda } from "@/lib/admin/tienda-d
 /**
  * Chips de periodo de las pantallas de dinero de Air Shop (los MISMOS tres de
  * Inventario: Todo · Este mes · Mes pasado). Son enlaces (`?periodo=`): la
- * página vuelve a pedir sus datos al API con el rango nuevo.
+ * página vuelve a pedir sus datos al API con el rango nuevo. `conservar` son
+ * los otros parámetros de la URL que el chip no debe perder (la vista del
+ * Balance); sin él, el enlace de siempre.
  */
-export function PeriodoTiendaChips({ base, periodo }: { base: string; periodo: PeriodoTienda }) {
+export function PeriodoTiendaChips({
+  base,
+  periodo,
+  conservar,
+}: {
+  base: string;
+  periodo: PeriodoTienda;
+  conservar?: Readonly<Record<string, string | null | undefined>>;
+}) {
   return (
     <div role="group" aria-label="Periodo" className="flex flex-wrap gap-1.5" data-periodo-tienda={periodo}>
       {PERIODOS_TIENDA.map((p) => {
@@ -16,7 +26,7 @@ export function PeriodoTiendaChips({ base, periodo }: { base: string; periodo: P
         return (
           <Link
             key={p.valor}
-            href={hrefPeriodoTienda(base, p.valor)}
+            href={hrefPeriodoTienda(base, p.valor, conservar)}
             prefetch={false}
             aria-current={activo ? "true" : undefined}
             className={cn(
@@ -45,6 +55,7 @@ export function CabeceraDineroTienda({
   base,
   periodo,
   rango,
+  conservar,
   children,
 }: {
   titulo: string;
@@ -53,6 +64,8 @@ export function CabeceraDineroTienda({
   base: string;
   periodo: PeriodoTienda;
   rango: { desde: string; hasta: string } | null;
+  /** Parámetros de la URL que los chips de periodo conservan (p. ej. la vista del Balance). */
+  conservar?: Readonly<Record<string, string | null | undefined>>;
   /** Acciones de la pantalla (botones), a la derecha. */
   children?: React.ReactNode;
 }) {
@@ -69,7 +82,7 @@ export function CabeceraDineroTienda({
         <p className="text-xs text-muted-foreground">{ayuda}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <PeriodoTiendaChips base={base} periodo={periodo} />
+        <PeriodoTiendaChips base={base} periodo={periodo} conservar={conservar} />
         {children}
       </div>
     </div>

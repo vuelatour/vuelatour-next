@@ -130,10 +130,16 @@
  * diferencia. Otra pantalla que monte el libro con `pantalla` puede fijar su
  * propio `--xl-pantalla-offset`. Sin la prop, el `.xl-marco` de arriba no
  * cambia.
+ *
+ * `--xl-pantalla-min` (11-dic-2026): el alto mínimo de la cuadrícula, 60vh si
+ * nadie lo fija (los balances de los aviones no lo fijan: siguen igual). Lo
+ * baja la pantalla que tiene MÁS cosas encima del libro (Air Shop → Balance:
+ * la banda del módulo y su cabecera), porque con 60vh en una laptop las
+ * pestañas de las hojas quedaban debajo del borde de la ventana.
  */
 .xl-libro--pantalla .xl-marco {
   max-height: calc(100dvh - var(--xl-pantalla-offset, 221px));
-  min-height: 60vh;
+  min-height: var(--xl-pantalla-min, 60vh);
 }
 
 /*
