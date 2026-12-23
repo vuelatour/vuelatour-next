@@ -30,6 +30,11 @@ import {
   tituloEnlaceCaja,
   type TonoCuadre,
 } from "@/lib/admin/caja-chica-madre";
+import {
+  ETIQUETA_CAMBIO_FONDO_PROPIO,
+  cambioFondoPropioDe,
+  textoCambioFondoPropio,
+} from "@/lib/admin/caja-chica-fondo";
 
 const CLASE_TONO_SOLICITAR = {
   ambar: "text-amber-600 dark:text-amber-400",
@@ -66,6 +71,10 @@ export function ResumenMadreCard({
   const cuadre = estadoCuadreMadre(resumen, fondo.moneda);
   const solicitar = porSolicitarDe(resumen, fondo.moneda);
   const salidas = salidasPendientesDe(resumen);
+  // Cierres de cajas que fondea y cambios de fondo desde la última reposición
+  // (23-dic-2026, API 0.0.162): mueven «debe estar en mi caja» SIN mover
+  // efectivo. Solo se pinta cuando el API manda algo distinto de 0.
+  const cambioFondo = cambioFondoPropioDe(resumen);
   return (
     <Card data-resumen-madre="">
       <CardHeader>
@@ -169,6 +178,12 @@ export function ResumenMadreCard({
               <Linea etiqueta={ETIQUETA_OTROS_PENDIENTES} valor={m(resumen.otros_pendientes)} />
             )}
             {salidas != null && <Linea etiqueta={ETIQUETA_SALIDAS_PENDIENTES} valor={m(salidas)} />}
+            {cambioFondo != null && (
+              <Linea
+                etiqueta={ETIQUETA_CAMBIO_FONDO_PROPIO}
+                valor={textoCambioFondoPropio(cambioFondo, fondo.moneda)}
+              />
+            )}
             <Linea etiqueta={ETIQUETA_EFECTIVO_ESPERADO} valor={m(resumen.efectivo_esperado)} />
             <Linea
               etiqueta={ETIQUETA_EFECTIVO_LIBRO}

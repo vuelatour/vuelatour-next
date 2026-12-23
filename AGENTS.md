@@ -14762,3 +14762,94 @@ vista como en Excel como se ve en los otros balances».
   errores y 16 tamaños de ventana × 3 periodos sin desplazamiento de página
   (solo en un teléfono de 360×740 gana el mínimo y la página se mueve ~37 px).
   No se vio con datos reales ni con sesión.
+
+## Caja chica: «Cerrar caja» guiado y «Aumento de fondo» aparte (23-dic-2026, API 0.0.162, invariante 155 del API)
+
+Pedido de la caja madre (Marie): (1) «ya se dio de baja un piloto, pero este
+piloto gastó todo su fondo en efectivo, entonces esos gastos están ahí
+volando» y (2) «para aumento de fondo… le tuve que poner en reposición 2000
+más… esos 2000 solo son de aumento de fondo y no de reembolso de gastos».
+Antes había «Desactivar fondo» en el menú ⋯, SIN confirmación y sin decir a
+dónde iban el fondo ni los gastos; y «Editar» el monto no movía efectivo, así
+que la diferencia se metía a mano en una reposición.
+
+- **Todo el dinero y toda regla son del API**; el panel redacta y decide qué
+  falta contestar. FUENTE ÚNICA `lib/admin/caja-chica-fondo.ts` (PURO, prueba
+  `__tests__/caja-chica-fondo.test.ts` con los casos reales: Saab con 4,000
+  gastados y Gregorio de 5,000 a 7,000). Ningún componente redacta estos
+  textos a mano. La única cuenta es la resta VISIBLE del diálogo del monto
+  (nuevo − actual), que el API repite y devuelve.
+- **Cerrar caja** (`caja-chica/cerrar-caja-dialog.tsx`: `CerrarCajaDialog` +
+  `CerrarCajaButton`; lo abren el menú ⋯ de la lista, `fondo-actions.tsx`, y
+  la cabecera del detalle). Al abrir pide la VISTA PREVIA
+  (`previewCierreCajaAction` → `GET fondos/:id/cierre`): fondo, efectivo que
+  conserva, gastos sin reponer y «Al cerrar» (a dónde va cada cosa,
+  `consecuenciasCierre`). Si conserva efectivo hay que contestar «¿Ya los
+  devolvió?» (`PreguntaSiNo`, SIN respuesta por defecto) antes de que se
+  habilite el botón; con «Sí» el API registra sola la devolución y su entrada
+  en la caja que la fondea; con «Todavía no» cierra dejando el saldo a la
+  vista en «Cajas cerradas». Bloqueada (`puede_cerrar: false`:
+  `CAJA_YA_CERRADA`, `CAJA_FONDEA_OTRAS`, `CAJA_CON_SALDO_A_FAVOR`) ⇒ título
+  corto por CÓDIGO + el `motivo_bloqueo` del API tal cual y solo «Entendido».
+  Un 409 al cerrar trae la vista previa NUEVA en `details` y el diálogo la
+  repinta (el libro cambió mientras estaba abierto). `efectivo_devuelto`
+  viaja SOLO si se preguntó (`cuerpoCierre`).
+- **Cajas cerradas**: `/admin/caja-chica?cerradas=1` (`verCerradasDeUrl`; otro
+  valor se ignora) pide `listFondos({ activo: false })` y pinta
+  `cajas-cerradas-table.tsx` (fondo que tenía, saldo de su libro con «sin
+  devolver» / «por reponer», quién y cuándo cerró, «Reabrir caja» con
+  confirmación: `reabrir-caja-button.tsx`). El enlace «Ver cajas cerradas (N)»
+  sale del conteo `cerradas` del API (`mostrarVerCerradas`: sin conteo se
+  ofrece sin número; con 0 no sale). Con el dueño dado de baja NO se ofrece
+  reabrir (el API responde 409 `USUARIO_DADO_DE_BAJA`): se dice que hay que
+  reactivarlo en Usuarios.
+- **Detalle de una caja cerrada**: se ve entera (historial y su Excel «Por
+  reponer»), con la banda «Cerrada el DD/MM/AAAA por X» + «Reabrir caja»; no
+  pinta «Registrar movimiento», ni «Editar» del fondo, ni los menús de sus
+  movimientos (`FondoHistorialTable cajaCerrada`): el API responde 409
+  `CAJA_CERRADA`.
+- **Monto del fondo** (`fondo-monto-button.tsx` → `cambiarMontoFondoAction` →
+  `POST fondos/:id/monto`; ya NO usa `updateFondoAction`): cuando un fondo
+  FIJO que ya tenía monto cambia, el diálogo enseña «Aumento de $2,000.00 (de
+  $5,000.00 a $7,000.00)» y pregunta si la diferencia ya se entregó (o se
+  devolvió, si baja). Con «Sí» el API la registra APARTE («Aumento de fondo»
+  / «Reducción de fondo», con su espejo en la caja que la fondea); con
+  «Todavía no» solo cambia el monto y lo por reponer sube. Sin monto previo o
+  en una caja acumulada no se pregunta (`planCambioMonto`, misma regla que el
+  400 `ENTREGA_NO_APLICA`); `entregado` viaja SOLO si se preguntó. El
+  formulario se llena en el clic de abrir, no en un efecto (`RefreshOnFocus`),
+  y cambiar el monto borra la respuesta.
+- **Historial**: el renglón `origen: 'fondo'` (cambio del monto) se pinta con
+  la `etiqueta` del API, la marca «sin efectivo» y el monto «—»
+  (`esCambioDeFondo`); su entrega es un AJUSTE aparte con `cambio_fondo_id`.
+  En la caja madre el espejo dice «Entrega por aumento de fondo · caja de X»
+  (enlace), no «Reposición a la caja de». Un movimiento con `cambio_fondo_id`
+  solo deja corregir fecha y notas (`movimiento-dialog.tsx` esconde el tipo y
+  deja el monto de solo lectura; el API responde 409
+  `MOVIMIENTO_DE_CAMBIO_DE_FONDO` si cambia): si el monto está mal, se elimina
+  y se registra el cambio de nuevo.
+- **Caja madre**: «Mi caja hoy» gana la línea «Cierres y cambios de fondo
+  desde la última reposición (sin mover efectivo)» con
+  `resumen.cambio_fondo_propio` y su signo, solo cuando no es 0.
+- **Roles**: cerrar, reabrir y el botón «Cerrar caja…» solo para
+  `puedeGestionarCaja(rol)` (Dirección, Administración, Facturación: espejo de
+  `GESTION` del API, la misma lista que los Excel).
+- **Usuarios**: la baja NO cierra la caja (cerrarla pide decidir qué pasó con
+  el efectivo). `DELETE/PATCH /v1/users/:id` responde `caja_abierta` cuando el
+  usuario dado de baja tiene la caja abierta y
+  `users/aviso-caja-abierta.ts` lo avisa con un toast que no se va solo y
+  lleva a su caja (Usuarios: desactivar y editar a Inactivo; Pilotos:
+  «Revocar acceso»). En la lista y en el detalle de la caja sale además
+  «Usuario dado de baja · caja abierta» en ámbar.
+- **Sin campo de fecha** en el cierre ni en el cambio de monto: siempre hoy
+  (el API acepta `fecha`, el panel no la manda). Si un cierre se hizo con
+  «Todavía no» y luego devuelven el efectivo: reabrir y volver a cerrar
+  marcando «Sí» (con el dueño dado de baja, reactivarlo antes).
+- **Orden de deploy**: migración + API 0.0.162 antes que el panel (las rutas
+  nuevas no existen en un API previo).
+- Pruebas: `lib/admin/__tests__/caja-chica-fondo.test.ts` y
+  `caja-chica/__tests__/cierre-y-fondo.test.tsx` (historial, cajas cerradas,
+  pregunta sin respuesta por defecto, línea de la caja madre y cableado).
+  Visto en Chrome con el arnés (API simulado): cierre sin efectivo, con
+  efectivo (botón apagado hasta contestar) y bloqueado; monto 5,000 a 7,000 y
+  a 3,000; reabrir; menú ⋯. No se vio con datos reales ni con sesión.

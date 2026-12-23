@@ -8,6 +8,15 @@ export interface CajaUsuario {
   nombre: string;
   email: string;
   rol: string;
+  /** ADITIVO (23-dic-2026, API 0.0.162): INACTIVO = dado de baja en Usuarios. */
+  estado?: string | null;
+}
+
+/** Cuándo y quién cerró una caja (23-dic-2026, API 0.0.162). */
+export interface CierreCaja {
+  fecha: string;
+  por_nombre: string | null;
+  notas: string | null;
 }
 
 export interface CajaFondo {
@@ -28,6 +37,12 @@ export interface CajaFondo {
   ultima_reposicion?: { fecha: string; monto: number } | null;
   /** Caja MADRE que fondea a esta (espejos automáticos). Null = sin vínculo. */
   fondo_origen_id?: string | null;
+  /**
+   * ADITIVO (23-dic-2026, API 0.0.162): en la lista de cajas CERRADAS
+   * (`?activo=false`) y en el detalle de una caja cerrada. `null` = se cerró
+   * antes de que existiera la bitácora; ausente = caja abierta o API previo.
+   */
+  cierre?: CierreCaja | null;
 }
 
 export interface CajaMovimiento {
@@ -46,16 +61,36 @@ export interface CajaMovimiento {
   registrado?: { nombre: string } | null;
   /** Espejo de un fondeo automático: sigue a su origen, no se edita directo. */
   espejo_de_id?: string | null;
+  /**
+   * ADITIVO (23-dic-2026, API 0.0.162): el AJUSTE nació de un cambio del
+   * monto del fondo o de un cierre de caja. Su monto y su tipo no se corrigen
+   * a mano (409 `MOVIMIENTO_DE_CAMBIO_DE_FONDO`); la fecha y las notas sí.
+   */
+  cambio_fondo_id?: string | null;
 }
 
 export interface HistorialEntry {
   id: string;
   fecha: string;
-  origen: "caja" | "gasto";
+  /**
+   * `fondo` (23-dic-2026, API 0.0.162) = cambio del MONTO del fondo: no mueve
+   * efectivo (`monto` 0, `tipo` «CAMBIO_FONDO») y solo dice de cuánto a
+   * cuánto (`fondo_anterior` → `fondo_nuevo`).
+   */
+  origen: "caja" | "gasto" | "fondo";
   tipo: string;
   monto: number;
   descripcion: string | null;
   saldo: number;
+  /**
+   * ADITIVOS (23-dic-2026, API 0.0.162). `etiqueta`: el nombre del renglón
+   * tal como lo redacta el API («Aumento de fondo», «Entrega del aumento de
+   * fondo», «Devolución por cierre de caja»…); sin ella, el de siempre.
+   */
+  etiqueta?: string | null;
+  fondo_anterior?: number | null;
+  fondo_nuevo?: number | null;
+  cambio_fondo_id?: string | null;
   /**
    * Lo POR REPONER tras esta entrada (≥ 0), fuente única del API
    * (`porReponerCaja`); ADITIVO desde el 5-sep-2026.
@@ -155,6 +190,13 @@ export interface ResumenCajaMadre {
   /** ADITIVO (28-oct-2026, API 0.0.113): lo que salió de la caja desde la última reposición. */
   salidas_pendientes?: number;
   efectivo_libro: number;
+  /**
+   * ADITIVO (23-dic-2026, API 0.0.162): cuánto cambió «debe estar en mi caja»
+   * desde la última reposición SIN que se moviera efectivo por eso (se cerró
+   * o reabrió una caja que fondea, o cambió un monto de fondo). 0 = nada;
+   * ausente = API previo.
+   */
+  cambio_fondo_propio?: number;
   efectivo_esperado: number | null;
   diferencia: number | null;
 }
@@ -164,6 +206,58 @@ export interface CajaFondoListResponse {
   count: number;
   limit: number;
   offset: number;
+  /**
+   * ADITIVO (23-dic-2026, API 0.0.162), solo en la lista de cajas ABIERTAS:
+   * cuántas cajas cerradas hay. Ausente = API previo o lectura caída (no se
+   * afirma que no haya ninguna).
+   */
+  cerradas?: number;
+}
+
+/**
+ * Lo que el diálogo «Cerrar caja» enseña ANTES de confirmar (23-dic-2026,
+ * `GET /v1/caja-chica/fondos/:id/cierre`). Todo sale del MISMO libro que la
+ * tarjeta y el Excel de esa caja; el panel no calcula nada.
+ */
+export interface DatosCierreCaja {
+  fondo_id: string;
+  usuario_id: string;
+  nombre: string | null;
+  moneda: MonedaCaja;
+  activo: boolean;
+  es_acumulada: boolean;
+  monto_fondo: number | null;
+  saldo_libro: number;
+  /** Efectivo que la persona conserva según el libro (≥ 0). */
+  efectivo_en_caja: number;
+  /** Lo que la empresa le debe según el libro (≥ 0). */
+  se_le_debe: number;
+  por_reponer: number;
+  gastos_pendientes: ConteoMontoCaja;
+  usuario_inactivo: boolean;
+  caja_madre: { fondo_id: string; nombre: string | null } | null;
+  puede_cerrar: boolean;
+  codigo_bloqueo: string | null;
+  motivo_bloqueo: string | null;
+}
+
+/** Lo que responde `POST …/fondos/:id/cerrar` además de la fila del fondo. */
+export interface ResumenCierreCaja {
+  fecha: string;
+  efectivo_devuelto: number;
+  saldo_pendiente: number;
+  por_reponer: number;
+  gastos_pendientes: ConteoMontoCaja;
+  caja_madre: { fondo_id: string; nombre: string | null } | null;
+}
+
+/** Lo que responde `POST …/fondos/:id/monto` además de la fila del fondo. */
+export interface CambioMontoFondo {
+  id: string;
+  fecha: string;
+  monto_anterior: number | null;
+  monto_nuevo: number;
+  diferencia: number;
 }
 
 export interface CajaFondoDetail extends CajaFondo {

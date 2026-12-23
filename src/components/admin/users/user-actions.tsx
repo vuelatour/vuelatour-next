@@ -32,6 +32,7 @@ import {
 } from "@/app/admin/users/actions";
 import { UserFormDialog } from "./user-form-dialog";
 import { CajaVinculoDialog } from "./caja-vinculo-dialog";
+import { avisarCajaAbiertaSiAplica } from "./aviso-caja-abierta";
 import { ResetPasswordDialog } from "./reset-password-dialog";
 import type { User } from "@/types/users";
 import type { Rol } from "@/types/me";
@@ -74,6 +75,8 @@ export function UserActions({
       const result = await deactivateUserAction(user.id);
       if (result.ok) {
         toast.success("Usuario desactivado");
+        // Baja con la caja chica abierta: se avisa para que la cierren.
+        avisarCajaAbiertaSiAplica(user.nombre, result.data);
         setOpenDeactivate(false);
       } else {
         toast.error(result.error ?? "Error al desactivar");

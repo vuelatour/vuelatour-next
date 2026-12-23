@@ -6,7 +6,13 @@ import { apiServer } from "@/lib/api/server";
 import { isApiError } from "@/lib/api/errors";
 import { esUuid } from "@/lib/admin/url-params";
 import { FondoFormSchema, FondoUpdateSchema, MovimientoFormSchema } from "./schema";
-import type { CajaFondo, CajaMovimiento } from "@/types/caja-chica";
+import type {
+  CajaFondo,
+  CajaMovimiento,
+  CambioMontoFondo,
+  DatosCierreCaja,
+  ResumenCierreCaja,
+} from "@/types/caja-chica";
 
 export interface ActionResult<T = unknown> {
   ok: boolean;
@@ -25,6 +31,19 @@ function fail<T>(err: unknown): ActionResult<T> {
       error: err.message,
       ...(err.code === CODIGO_MES_CERRADO ? { code: err.code, details: err.details } : {}),
     };
+  }
+  return { ok: false, error: err instanceof Error ? err.message : "Error desconocido" };
+}
+
+/**
+ * Como `fail`, pero SIEMPRE reenvía `code` y `details` del API: los diálogos
+ * de cerrar / reabrir / cambiar el monto deciden por CÓDIGO (409
+ * `CAJA_CON_EFECTIVO`, `CAJA_FONDEA_OTRAS`, `USUARIO_DADO_DE_BAJA`…), nunca
+ * por el texto.
+ */
+function failConCodigo<T>(err: unknown): ActionResult<T> {
+  if (isApiError(err)) {
+    return { ok: false, error: err.message, code: err.code, details: err.details };
   }
   return { ok: false, error: err instanceof Error ? err.message : "Error desconocido" };
 }
@@ -136,5 +155,114 @@ export async function deleteCajaMovimientoAction(
     return { ok: true };
   } catch (err) {
     return fail(err);
+  }
+}
+
+// =============================================================================
+// Cerrar / reabrir una caja y cambiar el monto del fondo (23-dic-2026, API
+// 0.0.162). Textos y decisiones: `lib/admin/caja-chica-fondo.ts`.
+// =============================================================================
+
+/** Respuesta de `POST fondos/:id/cerrar`: la fila del fondo + lo que quedó registrado. */
+export type CierreCajaRespuesta = CajaFondo & {
+  resumen_cierre?: ResumenCierreCaja | null;
+  movimiento_id?: string | null;
+};
+
+/** Respuesta de `POST fondos/:id/monto`: la fila del fondo + el cambio registrado. */
+export type CambioMontoRespuesta = CajaFondo & {
+  cambio?: CambioMontoFondo | null;
+  movimiento_id?: string | null;
+};
+
+/**
+ * Lo que el diálogo «Cerrar caja» enseña ANTES de confirmar. Solo lee: no
+ * revalida nada (el diálogo debe seguir montado).
+ */
+export async function previewCierreCajaAction(id: string): Promise<ActionResult<DatosCierreCaja>> {
+  if (!esUuid(id)) return { ok: false, error: "Caja no válida" };
+  try {
+    const data = await apiServer<DatosCierreCaja>(`/v1/caja-chica/fondos/${id}/cierre`);
+    return { ok: true, data };
+  } catch (err) {
+    return failConCodigo(err);
+  }
+}
+
+/**
+ * Cierra la caja. `efectivo_devuelto` viaja SOLO cuando el libro dice que la
+ * persona conserva efectivo (el API lo exige ahí: 409 `CAJA_CON_EFECTIVO`).
+ * Recarga también la pantalla de la caja que la fondeaba: su «Para solicitar
+ * a la empresa» cambia.
+ */
+export async function cerrarFondoAction(
+  id: string,
+  cuerpo: { efectivo_devuelto?: boolean; notas?: string },
+): Promise<ActionResult<CierreCajaRespuesta>> {
+  if (!esUuid(id)) return { ok: false, error: "Caja no válida" };
+  const body: { efectivo_devuelto?: boolean; notas?: string } = {};
+  if (typeof cuerpo?.efectivo_devuelto === "boolean") body.efectivo_devuelto = cuerpo.efectivo_devuelto;
+  const notas = typeof cuerpo?.notas === "string" ? cuerpo.notas.trim() : "";
+  if (notas) body.notas = notas;
+  try {
+    const data = await apiServer<CierreCajaRespuesta>(`/v1/caja-chica/fondos/${id}/cerrar`, {
+      method: "POST",
+      body,
+    });
+    revalidatePath("/admin/caja-chica");
+    revalidatePath(`/admin/caja-chica/${id}`);
+    const madre = data?.resumen_cierre?.caja_madre?.fondo_id ?? data?.fondo_origen_id;
+    if (madre && madre !== id && esUuid(madre)) revalidatePath(`/admin/caja-chica/${madre}`);
+    return { ok: true, data };
+  } catch (err) {
+    return failConCodigo(err);
+  }
+}
+
+/** Reabre una caja cerrada (la UI confirma antes). */
+export async function reabrirFondoAction(id: string): Promise<ActionResult<CajaFondo>> {
+  if (!esUuid(id)) return { ok: false, error: "Caja no válida" };
+  try {
+    const data = await apiServer<CajaFondo>(`/v1/caja-chica/fondos/${id}/reabrir`, {
+      method: "POST",
+      body: {},
+    });
+    revalidatePath("/admin/caja-chica");
+    revalidatePath(`/admin/caja-chica/${id}`);
+    const madre = data?.fondo_origen_id;
+    if (madre && madre !== id && esUuid(madre)) revalidatePath(`/admin/caja-chica/${madre}`);
+    return { ok: true, data };
+  } catch (err) {
+    return failConCodigo(err);
+  }
+}
+
+/**
+ * Cambia el monto del fondo. `entregado` viaja SOLO cuando el diálogo lo
+ * preguntó (fondo fijo que ya tenía monto y cambia): con `true` el API
+ * registra la diferencia aparte como «Aumento de fondo» / «Reducción de
+ * fondo» (y su espejo en la caja que la fondea).
+ */
+export async function cambiarMontoFondoAction(
+  id: string,
+  cuerpo: { monto_fondo: number; entregado?: boolean },
+): Promise<ActionResult<CambioMontoRespuesta>> {
+  if (!esUuid(id)) return { ok: false, error: "Caja no válida" };
+  const monto = Number(cuerpo?.monto_fondo);
+  if (!Number.isFinite(monto) || !(monto > 0)) return { ok: false, error: "Monto inválido" };
+  const body: { monto_fondo: number; entregado?: boolean } = { monto_fondo: monto };
+  if (typeof cuerpo?.entregado === "boolean") body.entregado = cuerpo.entregado;
+  try {
+    const data = await apiServer<CambioMontoRespuesta>(`/v1/caja-chica/fondos/${id}/monto`, {
+      method: "POST",
+      body,
+    });
+    revalidatePath("/admin/caja-chica");
+    revalidatePath(`/admin/caja-chica/${id}`);
+    const madre = data?.fondo_origen_id;
+    if (madre && madre !== id && esUuid(madre)) revalidatePath(`/admin/caja-chica/${madre}`);
+    return { ok: true, data };
+  } catch (err) {
+    return failConCodigo(err);
   }
 }

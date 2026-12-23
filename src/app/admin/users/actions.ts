@@ -129,11 +129,16 @@ export async function updateUserAction(id: string, raw: unknown): Promise<Action
   }
 }
 
-export async function deactivateUserAction(id: string): Promise<ActionResult> {
+/**
+ * Baja de un usuario. Devuelve la fila que responde el API: desde el 0.0.162
+ * (23-dic-2026) trae `caja_abierta` cuando el usuario tiene su caja chica
+ * abierta, y quien llama avisa que hay que cerrarla.
+ */
+export async function deactivateUserAction(id: string): Promise<ActionResult<User | null>> {
   try {
-    await apiServer(`/v1/users/${id}`, { method: "DELETE" });
+    const fila = await apiServer<User | null>(`/v1/users/${id}`, { method: "DELETE" });
     revalidatePath("/admin/users");
-    return { ok: true };
+    return { ok: true, data: fila ?? null };
   } catch (err) {
     return fail(err);
   }

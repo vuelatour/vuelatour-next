@@ -43,6 +43,7 @@ import {
   textoConfirmarReposicionHija,
   valoresReponerA,
 } from "@/lib/admin/caja-chica-madre";
+import { NOTA_MOVIMIENTO_DE_FONDO } from "@/lib/admin/caja-chica-fondo";
 import { todayCancun } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { avisarReposicionYDescargar } from "./excel-caja-buttons";
@@ -91,6 +92,10 @@ export function MovimientoDialog({
 }: MovimientoDialogProps) {
   const [pending, startTransition] = useTransition();
   const esCorreccion = movimiento != null;
+  // Nació de un cambio de fondo o de un cierre de caja (23-dic-2026, API
+  // 0.0.162): el monto y el tipo valen lo que dice la bitácora y el API
+  // rechaza cambiarlos; aquí solo se corrigen la fecha y las notas.
+  const deFondo = movimiento?.cambio_fondo_id != null;
 
   // Reponer a una caja hija (solo al CREAR desde una caja madre).
   const hijas = !esCorreccion && cajasFondeadas && cajasFondeadas.length > 0 ? cajasFondeadas : null;
@@ -305,7 +310,13 @@ export function MovimientoDialog({
               </div>
             )}
 
-            {modo === "otra" && hijas ? (
+            {deFondo && (
+              <p className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+                {NOTA_MOVIMIENTO_DE_FONDO}
+              </p>
+            )}
+
+            {deFondo ? null : modo === "otra" && hijas ? (
               <p className="text-sm text-muted-foreground">
                 Tipo: <span className="font-medium text-foreground">Reposición</span>
                 {hija ? ` en la caja de ${nombreCajaFondeada(hija)}` : ""}
@@ -331,6 +342,9 @@ export function MovimientoDialog({
                 <Input
                   type="number"
                   step="any"
+                  readOnly={deFondo}
+                  aria-readonly={deFondo || undefined}
+                  className={deFondo ? "bg-muted text-muted-foreground" : undefined}
                   {...register("monto", { required: "Requerido" })}
                 />
               </Field>

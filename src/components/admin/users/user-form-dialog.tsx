@@ -23,6 +23,7 @@ import { updatePilotAction } from "@/app/admin/pilots/actions";
 import { PilotoDatosSchema, UserFormSchema, type UserFormValues } from "@/app/admin/users/schema";
 import type { User } from "@/types/users";
 import { Field } from "@/components/admin/form-field";
+import { avisarCajaAbiertaSiAplica } from "./aviso-caja-abierta";
 import { opcionesRolParaActor } from "@/lib/admin/roles";
 import type { Rol } from "@/types/me";
 import {
@@ -120,6 +121,8 @@ export function UserFormDialog({ open, onOpenChange, user, modo = "usuario", rol
         : await updateUserAction(user.id, payload);
       if (result.ok) {
         toast.success(esModoPiloto ? TOAST_PILOTO_ACTUALIZADO : "Usuario actualizado");
+        // Estado → Inactivo con la caja chica abierta (23-dic-2026): se avisa.
+        avisarCajaAbiertaSiAplica(user.nombre, result.data);
         onOpenChange(false);
       } else if (result.fieldErrors) {
         const f = Object.keys(result.fieldErrors)[0];

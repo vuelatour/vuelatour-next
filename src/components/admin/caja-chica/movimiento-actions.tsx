@@ -21,6 +21,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { deleteCajaMovimientoAction } from "@/app/admin/caja-chica/actions";
+import {
+  TEXTO_ELIMINAR_MOVIMIENTO,
+  TEXTO_ELIMINAR_MOVIMIENTO_DE_FONDO,
+  TEXTO_MENU_CORREGIR,
+  TEXTO_MENU_CORREGIR_DE_FONDO,
+} from "@/lib/admin/caja-chica-fondo";
 import type { CajaMovimiento, MonedaCaja } from "@/types/caja-chica";
 import { MovimientoDialog } from "./movimiento-dialog";
 
@@ -46,6 +52,9 @@ export function MovimientoActions({
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  // Nació de un cambio de fondo o de un cierre (23-dic-2026): su monto y su
+  // tipo no se corrigen (409 `MOVIMIENTO_DE_CAMBIO_DE_FONDO`).
+  const deFondo = movimiento.cambio_fondo_id != null;
 
   const eliminar = () =>
     startTransition(async () => {
@@ -71,7 +80,7 @@ export function MovimientoActions({
         <DropdownMenuContent align="end">
           {/* Base UI: onClick, no onSelect (onSelect queda mudo). */}
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
-            Corregir (fecha, monto, notas)
+            {deFondo ? TEXTO_MENU_CORREGIR_DE_FONDO : TEXTO_MENU_CORREGIR}
           </DropdownMenuItem>
           <DropdownMenuItem
             className="text-destructive"
@@ -97,8 +106,7 @@ export function MovimientoActions({
           <AlertDialogHeader>
             <AlertDialogTitle>¿Eliminar este movimiento?</AlertDialogTitle>
             <AlertDialogDescription>
-              El saldo del fondo se recalcula al quitarlo. Esta acción no se
-              puede deshacer.
+              {deFondo ? TEXTO_ELIMINAR_MOVIMIENTO_DE_FONDO : TEXTO_ELIMINAR_MOVIMIENTO}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

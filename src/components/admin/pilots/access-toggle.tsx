@@ -8,6 +8,7 @@ import {
   PauseCircleIcon,
 } from "@heroicons/react/24/outline";
 import { setPilotAccessAction } from "@/app/admin/pilots/actions";
+import { avisarCajaAbiertaSiAplica } from "@/components/admin/users/aviso-caja-abierta";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -62,6 +63,9 @@ export function AccessToggle({ id, estado, size = "default", puedeCambiar = true
       const res = await setPilotAccessAction(id, next);
       if (res.ok) {
         toast.success(`Acceso → ${next}`);
+        // Baja con la caja chica abierta (23-dic-2026, API 0.0.162): se avisa
+        // para que la cierren desde Caja chica.
+        if (next === "INACTIVO") avisarCajaAbiertaSiAplica(null, res.data);
         setConfirmando(false);
       } else {
         toast.error(res.error ?? "Error al cambiar estado");

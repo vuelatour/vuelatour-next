@@ -35,6 +35,12 @@ export interface User {
   created_at: string;
   updated_at: string;
   /**
+   * Solo en la RESPUESTA de una baja (23-dic-2026, API 0.0.162, ADITIVO): el
+   * usuario tiene su caja chica ABIERTA y hay que cerrarla desde Caja chica.
+   * Ausente en cualquier otro caso (y en las listas).
+   */
+  caja_abierta?: { fondo_id: string };
+  /**
    * Dispositivos con token push registrados (3-sep-2026). 0 = no recibe
    * avisos (eventos, vuelos): oficina debe avisarle por otro medio. Ausente
    * con API viejo — nunca inventar un 0.

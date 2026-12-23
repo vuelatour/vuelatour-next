@@ -3,6 +3,11 @@
 import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
 import { FondoActions } from "./fondo-actions";
 import { fmtDateOnly } from "@/lib/datetime";
+import {
+  ETIQUETA_USUARIO_BAJA,
+  TITULO_BAJA_CON_CAJA_ABIERTA,
+  estaDadoDeBaja,
+} from "@/lib/admin/caja-chica-fondo";
 import type { CajaFondo } from "@/types/caja-chica";
 
 const money = (n: number, moneda: string) =>
@@ -11,9 +16,12 @@ const money = (n: number, moneda: string) =>
 export function FondosTable({
   fondos,
   usuarios,
+  puedeGestionar = true,
 }: {
   fondos: CajaFondo[];
   usuarios: { id: string; nombre: string }[];
+  /** Quien puede cerrar una caja (espejo de GESTION del API). */
+  puedeGestionar?: boolean;
 }) {
   const columns: Array<DataTableColumn<CajaFondo>> = [
     {
@@ -27,6 +35,16 @@ export function FondosTable({
         return (
           <div className="min-w-0">
             <p>{f.usuario?.nombre ?? "—"}</p>
+            {/* Baja con la caja abierta (23-dic-2026): se avisa aquí para
+                que alguien la cierre con «Cerrar caja…». */}
+            {estaDadoDeBaja(f.usuario) && (
+              <p
+                className="text-[11px] font-medium text-amber-600 dark:text-amber-400"
+                title={TITULO_BAJA_CON_CAJA_ABIERTA}
+              >
+                {ETIQUETA_USUARIO_BAJA} · caja abierta
+              </p>
+            )}
             {f.fondo_origen_id && (
               <p className="text-[11px] font-normal text-muted-foreground">
                 Se fondea desde {origen?.usuario?.nombre ?? "otra caja"}
@@ -111,7 +129,7 @@ export function FondosTable({
       headClassName: "w-10",
       // La celda de acciones no debe navegar al abrir el menú.
       noLink: true,
-      cell: (f) => <FondoActions fondo={f} usuarios={usuarios} />,
+      cell: (f) => <FondoActions fondo={f} usuarios={usuarios} puedeCerrar={puedeGestionar} />,
     },
   ];
 

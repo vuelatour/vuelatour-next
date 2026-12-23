@@ -1,0 +1,464 @@
+/**
+ * Caja chica: cerrar una caja, reabrirla y cambiar el monto del fondo
+ * (23-dic-2026, API 0.0.162). Los dos casos reales de la oficina (Marie):
+ *  (1) Alexander E. Saab, dado de baja, con su fondo de 4,000 gastado completo
+ *      y la caja de Mary Cruz fondeándolo;
+ *  (2) Gregorio Jurado, fondo de 5,000 a 7,000: los 2,000 son AUMENTO DE
+ *      FONDO, no reembolso de gastos.
+ * Todo PURO: el dinero lo manda el API y aquí solo se redacta y se decide qué
+ * falta contestar antes de guardar.
+ */
+import { describe, expect, it } from "vitest";
+import {
+  BOTON_REABRIR_CAJA,
+  ETIQUETA_CAMBIO_FONDO,
+  HREF_CAJAS_ABIERTAS,
+  HREF_CAJAS_CERRADAS,
+  OPCION_NO_DEVOLVIO,
+  OPCION_NO_ENTREGA,
+  OPCION_SI_DEVOLVIO,
+  TEXTO_MENU_CORREGIR,
+  TEXTO_MENU_CORREGIR_DE_FONDO,
+  avisoCajaAbiertaAlDarDeBaja,
+  cajaAbiertaDe,
+  cambioFondoPropioDe,
+  cifrasCierre,
+  consecuenciasCierre,
+  cuerpoCambioMonto,
+  cuerpoCierre,
+  esCambioDeFondo,
+  estaDadoDeBaja,
+  etiquetaDeEntrada,
+  explicacionEfectivo,
+  explicacionEntrega,
+  mostrarVerCerradas,
+  opcionSiEntrega,
+  planCambioMonto,
+  preguntaEfectivo,
+  preguntaEfectivoAplica,
+  preguntaEntrega,
+  puedeConfirmarCierre,
+  puedeGestionarCaja,
+  puedeGuardarMonto,
+  textoCambioFondoPropio,
+  textoCierre,
+  textoConfirmarReabrir,
+  textoConteoCerradas,
+  textoDiferenciaFondo,
+  textoEtiquetaConCaja,
+  textoVerCerradas,
+  tituloBloqueoCierre,
+  tituloConfirmarReabrir,
+  tituloDialogoCerrar,
+  toastCambioMonto,
+  toastCierre,
+  verCerradasDeUrl,
+} from "../caja-chica-fondo";
+import type { DatosCierreCaja, ResumenCierreCaja } from "@/types/caja-chica";
+
+const MARY = "9c8dfa6b-1647-45bc-b302-74827f45a603";
+const SAAB = "122babf2-a8a9-4876-bd08-14cd067537be";
+
+/** La caja de Saab el 23-dic-2026: fondo 4,000, todo gastado, saldo 0. */
+function saab(p: Partial<DatosCierreCaja> = {}): DatosCierreCaja {
+  return {
+    fondo_id: SAAB,
+    usuario_id: "u-saab",
+    nombre: "Alexander E. Saab",
+    moneda: "MXN",
+    activo: true,
+    es_acumulada: false,
+    monto_fondo: 4000,
+    saldo_libro: 0,
+    efectivo_en_caja: 0,
+    se_le_debe: 0,
+    por_reponer: 4000,
+    gastos_pendientes: { n: 5, total: 4000 },
+    usuario_inactivo: true,
+    caja_madre: { fondo_id: MARY, nombre: "Mary Cruz" },
+    puede_cerrar: true,
+    codigo_bloqueo: null,
+    motivo_bloqueo: null,
+    ...p,
+  };
+}
+
+describe("quién gestiona cajas", () => {
+  it("los MISMOS roles que descargan los Excel (espejo de GESTION del API)", () => {
+    for (const rol of ["DIRECCION", "ADMIN", "FACTURACION"]) expect(puedeGestionarCaja(rol)).toBe(true);
+    for (const rol of ["SOCIO", "COORDINADOR", "PILOTO", "MECANICO", "", null, undefined]) {
+      expect(puedeGestionarCaja(rol)).toBe(false);
+    }
+  });
+});
+
+describe("cerrar caja · el caso de Saab (gastó todo su fondo)", () => {
+  it("las cifras salen de la vista previa del API, sin «se le debe» cuando es 0", () => {
+    const cifras = cifrasCierre(saab());
+    expect(cifras.map((c) => c.clave)).toEqual(["fondo", "efectivo", "gastos"]);
+    expect(cifras[0]).toMatchObject({ valor: "$4,000.00", tono: "neutro" });
+    expect(cifras[1]).toMatchObject({ valor: "$0.00", tono: "neutro" });
+    expect(cifras[2]).toMatchObject({ valor: "5 gastos · $4,000.00", tono: "ambar" });
+  });
+
+  it("dice a dónde va cada cosa: gastos, fondo de regreso a Mary y qué pasa con la caja", () => {
+    const lineas = consecuenciasCierre(saab());
+    expect(lineas).toHaveLength(3);
+    expect(lineas[0]).toBe(
+      "Sus gastos sin reponer (5 gastos · $4,000.00) ya no se le reponen a Alexander E. Saab: se quedan en su libro como respaldo, con su Excel «Por reponer».",
+    );
+    expect(lineas[1]).toBe(
+      "Su fondo de $4,000.00 regresa a la caja de Mary Cruz: lo que ya gastó se suma a «Para solicitar a la empresa» de esa caja.",
+    );
+    expect(lineas[2]).toContain("«Ver cajas cerradas»");
+  });
+
+  it("sin efectivo no se pregunta nada y el cuerpo NO lleva efectivo_devuelto", () => {
+    const d = saab();
+    expect(preguntaEfectivoAplica(d)).toBe(false);
+    expect(puedeConfirmarCierre(d, null)).toBe(true);
+    expect(cuerpoCierre(d, null, "  baja del piloto  ")).toEqual({ notas: "baja del piloto" });
+    // Aunque el estado traiga una respuesta vieja, no se manda lo que no se preguntó.
+    expect(cuerpoCierre(d, true, "")).toEqual({});
+  });
+
+  it("sin gastos pendientes: el fondo solo deja de contarse como asignado", () => {
+    const lineas = consecuenciasCierre(saab({ gastos_pendientes: { n: 0, total: 0 }, por_reponer: 0 }));
+    expect(lineas).toHaveLength(2);
+    expect(lineas[0]).toBe("Su fondo de $4,000.00 regresa a la caja de Mary Cruz: deja de contarse como asignado.");
+  });
+
+  it("caja sin madre y sin gastos: solo la línea de qué pasa con la caja", () => {
+    const lineas = consecuenciasCierre(
+      saab({ caja_madre: null, gastos_pendientes: { n: 0, total: 0 }, por_reponer: 0 }),
+    );
+    expect(lineas).toHaveLength(1);
+  });
+
+  it("acumulada con madre (sin monto fijo): deja de contarse entre las que fondea", () => {
+    const lineas = consecuenciasCierre(
+      saab({ monto_fondo: null, es_acumulada: true, gastos_pendientes: { n: 0, total: 0 } }),
+    );
+    expect(lineas[0]).toBe("La caja deja de contarse entre las que fondea Mary Cruz.");
+    expect(cifrasCierre(saab({ monto_fondo: null }))[0].valor).toBe("Sin monto fijo");
+  });
+});
+
+describe("cerrar caja · la persona conserva efectivo", () => {
+  const d = saab({ saldo_libro: 1500, efectivo_en_caja: 1500, por_reponer: 2500, gastos_pendientes: { n: 3, total: 2500 } });
+
+  it("pregunta si ya lo devolvió y NO deja cerrar sin respuesta (sin opción por defecto)", () => {
+    expect(preguntaEfectivoAplica(d)).toBe(true);
+    expect(preguntaEfectivo(d)).toBe(
+      "Según el libro, Alexander E. Saab conserva $1,500.00 en efectivo. ¿Ya los devolvió?",
+    );
+    expect(puedeConfirmarCierre(d, null)).toBe(false);
+    expect(puedeConfirmarCierre(d, true)).toBe(true);
+    expect(puedeConfirmarCierre(d, false)).toBe(true);
+    expect(OPCION_SI_DEVOLVIO).toBe("Sí, ya los devolvió");
+    expect(OPCION_NO_DEVOLVIO).toBe("Todavía no");
+  });
+
+  it("el cuerpo lleva la respuesta tal cual, también el «todavía no»", () => {
+    expect(cuerpoCierre(d, true, "")).toEqual({ efectivo_devuelto: true });
+    expect(cuerpoCierre(d, false, "se fue de viaje")).toEqual({
+      efectivo_devuelto: false,
+      notas: "se fue de viaje",
+    });
+  });
+
+  it("explica qué pasa con cada respuesta", () => {
+    expect(explicacionEfectivo(d, true)).toBe(
+      "Se registra sola la devolución de $1,500.00: sale de su caja y entra a la caja de Mary Cruz.",
+    );
+    expect(explicacionEfectivo({ ...d, caja_madre: null }, true)).toBe(
+      "Se registra sola la devolución de $1,500.00 y su caja queda en cero.",
+    );
+    const no = explicacionEfectivo(d, false);
+    expect(no).toContain("$1,500.00");
+    expect(no).toContain("«Cajas cerradas»");
+    expect(no).toContain("reábrela");
+  });
+
+  it("el efectivo que conserva se pinta en ámbar", () => {
+    expect(cifrasCierre(d)[1]).toMatchObject({ clave: "efectivo", valor: "$1,500.00", tono: "ambar" });
+  });
+});
+
+describe("cerrar caja · bloqueos y toast", () => {
+  it("si el API dice que no se puede, nunca se habilita el botón", () => {
+    const d = saab({
+      puede_cerrar: false,
+      codigo_bloqueo: "CAJA_CON_SALDO_A_FAVOR",
+      se_le_debe: 350,
+      saldo_libro: -350,
+    });
+    expect(puedeConfirmarCierre(d, null)).toBe(false);
+    expect(puedeConfirmarCierre(d, true)).toBe(false);
+    expect(puedeConfirmarCierre(null, true)).toBe(false);
+    const debe = cifrasCierre(d).find((c) => c.clave === "debe");
+    expect(debe).toMatchObject({ valor: "$350.00", tono: "rojo" });
+  });
+
+  it("título corto por código; el detalle lo redacta el API", () => {
+    expect(tituloBloqueoCierre("CAJA_YA_CERRADA")).toBe("Esta caja ya está cerrada");
+    expect(tituloBloqueoCierre("CAJA_FONDEA_OTRAS")).toBe("Esta caja fondea otras cajas");
+    expect(tituloBloqueoCierre("CAJA_CON_SALDO_A_FAVOR")).toBe("Primero hay que reponerle");
+    expect(tituloBloqueoCierre("OTRO")).toBe("Todavía no se puede cerrar");
+    expect(tituloBloqueoCierre(null)).toBe("Todavía no se puede cerrar");
+  });
+
+  it("títulos del diálogo con y sin nombre", () => {
+    expect(tituloDialogoCerrar("Alexander E. Saab")).toBe("Cerrar la caja de Alexander E. Saab");
+    expect(tituloDialogoCerrar("  ")).toBe("Cerrar la caja de esta persona");
+  });
+
+  const resumen = (p: Partial<ResumenCierreCaja>): ResumenCierreCaja => ({
+    fecha: "2026-12-23",
+    efectivo_devuelto: 0,
+    saldo_pendiente: 0,
+    por_reponer: 4000,
+    gastos_pendientes: { n: 5, total: 4000 },
+    caja_madre: { fondo_id: MARY, nombre: "Mary Cruz" },
+    ...p,
+  });
+
+  it("toast de Saab: los gastos se piden a la empresa desde la caja de Mary", () => {
+    expect(toastCierre("Alexander E. Saab", resumen({}), "MXN")).toEqual({
+      titulo: "Caja de Alexander E. Saab cerrada",
+      descripcion:
+        "Sus gastos sin reponer (5 gastos · $4,000.00) se piden a la empresa desde la caja de Mary Cruz.",
+    });
+  });
+
+  it("toast con devolución registrada o con saldo sin devolver (nunca los dos)", () => {
+    const devolvio = toastCierre("Saab", resumen({ efectivo_devuelto: 1500, gastos_pendientes: { n: 0, total: 0 } }), "MXN");
+    expect(devolvio.descripcion).toBe("Se registró la devolución de $1,500.00.");
+    const pendiente = toastCierre("Saab", resumen({ saldo_pendiente: 1500, gastos_pendientes: { n: 0, total: 0 } }), "MXN");
+    expect(pendiente.descripcion).toBe(
+      "Queda un saldo de $1,500.00 sin devolver, a la vista en «Cajas cerradas».",
+    );
+    expect(toastCierre(null, null, "MXN")).toEqual({ titulo: "Caja de esta persona cerrada", descripcion: null });
+  });
+});
+
+describe("cajas cerradas y reabrir", () => {
+  it("la URL: solo «1» enciende la vista; basura se ignora", () => {
+    expect(verCerradasDeUrl("1")).toBe(true);
+    expect(verCerradasDeUrl(["1", "0"])).toBe(true);
+    for (const v of ["0", "true", "", undefined, null, ["x"]]) expect(verCerradasDeUrl(v)).toBe(false);
+    expect(HREF_CAJAS_CERRADAS).toBe("/admin/caja-chica?cerradas=1");
+    expect(HREF_CAJAS_ABIERTAS).toBe("/admin/caja-chica");
+  });
+
+  it("el enlace sale con conteo; sin conteo (API previo) se ofrece sin afirmar que no hay", () => {
+    expect(mostrarVerCerradas(0)).toBe(false);
+    expect(mostrarVerCerradas(2)).toBe(true);
+    expect(mostrarVerCerradas(undefined)).toBe(true);
+    expect(mostrarVerCerradas(null)).toBe(true);
+    expect(textoVerCerradas(2)).toBe("Ver cajas cerradas (2)");
+    expect(textoVerCerradas(undefined)).toBe("Ver cajas cerradas");
+    expect(textoConteoCerradas(1)).toBe("1 caja cerrada");
+    expect(textoConteoCerradas(3)).toBe("3 cajas cerradas");
+  });
+
+  it("quién y cuándo la cerró, en DD/MM/AAAA; sin bitácora no se inventa fecha", () => {
+    expect(textoCierre({ fecha: "2026-12-23", por_nombre: "Mary Cruz", notas: null })).toBe(
+      "Cerrada el 23/12/2026 por Mary Cruz",
+    );
+    expect(textoCierre({ fecha: "2026-12-23", por_nombre: null, notas: null })).toBe("Cerrada el 23/12/2026");
+    expect(textoCierre(null)).toBe("Cerrada (sin fecha registrada)");
+    expect(textoCierre(undefined)).toBe("Cerrada (sin fecha registrada)");
+  });
+
+  it("dado de baja = estado INACTIVO; sin el dato no se afirma", () => {
+    expect(estaDadoDeBaja({ estado: "INACTIVO" })).toBe(true);
+    expect(estaDadoDeBaja({ estado: "ACTIVO" })).toBe(false);
+    expect(estaDadoDeBaja({})).toBe(false);
+    expect(estaDadoDeBaja(null)).toBe(false);
+  });
+
+  it("la confirmación de reabrir dice con qué fondo vuelve y que la devolución se conserva", () => {
+    expect(BOTON_REABRIR_CAJA).toBe("Reabrir caja");
+    expect(tituloConfirmarReabrir("Alexander E. Saab")).toBe("¿Reabrir la caja de Alexander E. Saab?");
+    const t = textoConfirmarReabrir(4000, "MXN");
+    expect(t).toContain("con su fondo de $4,000.00");
+    expect(t).toContain("esa devolución se conserva");
+    expect(textoConfirmarReabrir("4000.00", "MXN")).toContain("$4,000.00");
+    for (const v of [null, undefined, "", 0, "x"]) {
+      expect(textoConfirmarReabrir(v, "MXN")).not.toContain("con su fondo de");
+    }
+  });
+});
+
+describe("cambiar el monto del fondo · el caso de Gregorio (5,000 a 7,000)", () => {
+  const plan = planCambioMonto({ actual: 5000, texto: "7000" });
+
+  it("es un AUMENTO de 2,000 y hay que contestar si ya se entregó", () => {
+    expect(plan).toEqual({ valido: true, nuevo: 7000, diferencia: 2000, tipo: "aumento", pregunta: true });
+    expect(textoDiferenciaFondo(plan, 5000, "MXN")).toBe(
+      "Aumento de $2,000.00 (de $5,000.00 a $7,000.00)",
+    );
+    expect(preguntaEntrega(plan, "MXN")).toBe("¿Ya se entregaron los $2,000.00 de diferencia?");
+    expect(opcionSiEntrega(plan)).toBe("Sí, ya se entregaron");
+    expect(OPCION_NO_ENTREGA).toBe("Todavía no");
+  });
+
+  it("no se guarda sin respuesta, y el cuerpo lleva la respuesta tal cual", () => {
+    expect(puedeGuardarMonto(plan, null)).toBe(false);
+    expect(puedeGuardarMonto(plan, true)).toBe(true);
+    expect(puedeGuardarMonto(plan, false)).toBe(true);
+    expect(cuerpoCambioMonto(plan, true)).toEqual({ monto_fondo: 7000, entregado: true });
+    expect(cuerpoCambioMonto(plan, false)).toEqual({ monto_fondo: 7000, entregado: false });
+  });
+
+  it("entregado: va APARTE como «Aumento de fondo», no mezclado con el reembolso", () => {
+    expect(explicacionEntrega(plan, true, { moneda: "MXN", tieneMadre: true })).toBe(
+      "Se registra aparte como «Aumento de fondo», con su salida en la caja que la fondea: no se mezcla con el reembolso de gastos.",
+    );
+    expect(explicacionEntrega(plan, true, { moneda: "MXN" })).toBe(
+      "Se registra aparte como «Aumento de fondo»: no se mezcla con el reembolso de gastos.",
+    );
+  });
+
+  it("todavía no: lo por reponer sube y el Excel lo lista aparte de los gastos", () => {
+    const t = explicacionEntrega(plan, false, { moneda: "MXN", tieneMadre: true });
+    expect(t).toContain("Lo por reponer sube $2,000.00");
+    expect(t).toContain("aparte de los gastos");
+  });
+
+  it("toast: entrega registrada / queda por reponer / mismo monto / primer monto", () => {
+    const cambio = { id: "c", fecha: "2026-12-23", monto_anterior: 5000, monto_nuevo: 7000, diferencia: 2000 };
+    expect(toastCambioMonto({ cambio, movimiento_id: "m" }, "MXN")).toEqual({
+      titulo: "Fondo actualizado: de $5,000.00 a $7,000.00",
+      descripcion: "Se registró la entrega de $2,000.00 como aumento de fondo.",
+    });
+    expect(toastCambioMonto({ cambio, movimiento_id: null }, "MXN").descripcion).toBe(
+      "Los $2,000.00 quedan por reponer.",
+    );
+    expect(toastCambioMonto({ cambio: null }, "MXN")).toEqual({
+      titulo: "El fondo ya tenía ese monto",
+      descripcion: null,
+    });
+    expect(
+      toastCambioMonto({ cambio: { ...cambio, monto_anterior: null, diferencia: 0 } }, "MXN"),
+    ).toEqual({ titulo: "Fondo fijado en $7,000.00", descripcion: null });
+  });
+});
+
+describe("cambiar el monto del fondo · los demás casos", () => {
+  it("reducción: se pregunta si ya se devolvió la diferencia", () => {
+    const plan = planCambioMonto({ actual: 7000, texto: "5000" });
+    expect(plan).toMatchObject({ diferencia: -2000, tipo: "reduccion", pregunta: true });
+    expect(textoDiferenciaFondo(plan, 7000, "MXN")).toBe(
+      "Reducción de $2,000.00 (de $7,000.00 a $5,000.00)",
+    );
+    expect(preguntaEntrega(plan, "MXN")).toBe("¿Ya se devolvieron los $2,000.00 de diferencia?");
+    expect(opcionSiEntrega(plan)).toBe("Sí, ya se devolvieron");
+    expect(explicacionEntrega(plan, true, { moneda: "MXN", tieneMadre: true })).toContain(
+      "«Reducción de fondo», con su entrada en la caja que la fondea",
+    );
+    expect(explicacionEntrega(plan, false, { moneda: "MXN" })).toContain("Solo cambia el monto del fondo");
+    const cambio = { id: "c", fecha: "2026-12-23", monto_anterior: 7000, monto_nuevo: 5000, diferencia: -2000 };
+    expect(toastCambioMonto({ cambio, movimiento_id: "m" }, "MXN").descripcion).toBe(
+      "Se registró la devolución de $2,000.00 como reducción de fondo.",
+    );
+    expect(toastCambioMonto({ cambio }, "MXN").descripcion).toBeNull();
+  });
+
+  it("mismo monto: válido, sin pregunta y sin `entregado` en el cuerpo", () => {
+    const plan = planCambioMonto({ actual: 5000, texto: " 5000.00 " });
+    expect(plan).toMatchObject({ valido: true, diferencia: 0, tipo: null, pregunta: false });
+    expect(textoDiferenciaFondo(plan, 5000, "MXN")).toBeNull();
+    expect(puedeGuardarMonto(plan, null)).toBe(true);
+    expect(cuerpoCambioMonto(plan, true)).toEqual({ monto_fondo: 5000 });
+  });
+
+  it("primer monto (sin fondo previo) y caja acumulada: NO se pregunta (el API daría ENTREGA_NO_APLICA)", () => {
+    const primero = planCambioMonto({ actual: null, texto: "3000" });
+    expect(primero).toMatchObject({ valido: true, nuevo: 3000, diferencia: 0, pregunta: false });
+    expect(cuerpoCambioMonto(primero, null)).toEqual({ monto_fondo: 3000 });
+    const acumulada = planCambioMonto({ actual: 5000, texto: "7000", esAcumulada: true });
+    expect(acumulada).toMatchObject({ tipo: "aumento", pregunta: false });
+    expect(cuerpoCambioMonto(acumulada, true)).toEqual({ monto_fondo: 7000 });
+  });
+
+  it("monto vacío, texto, cero o negativo: no es válido y no hay cuerpo", () => {
+    for (const texto of ["", "   ", "abc", "0", "-5", "1e999"]) {
+      const plan = planCambioMonto({ actual: 5000, texto });
+      expect(plan.valido).toBe(false);
+      expect(puedeGuardarMonto(plan, true)).toBe(false);
+      expect(cuerpoCambioMonto(plan, true)).toBeNull();
+    }
+  });
+
+  it("los centavos se redondean a 2 decimales antes de restar", () => {
+    const plan = planCambioMonto({ actual: 1000.1, texto: "1000.3" });
+    expect(plan.diferencia).toBe(0.2);
+    expect(plan.nuevo).toBe(1000.3);
+  });
+});
+
+describe("historial: el renglón del cambio de fondo", () => {
+  it("el cambio de fondo es `origen: fondo` y no mueve efectivo", () => {
+    expect(esCambioDeFondo({ origen: "fondo" })).toBe(true);
+    expect(esCambioDeFondo({ origen: "caja" })).toBe(false);
+    expect(esCambioDeFondo({ origen: "gasto" })).toBe(false);
+  });
+
+  it("manda la etiqueta del API; sin ella el cambio de fondo tiene nombre y lo demás queda como siempre", () => {
+    expect(etiquetaDeEntrada({ origen: "fondo", etiqueta: "Aumento de fondo" })).toBe("Aumento de fondo");
+    expect(etiquetaDeEntrada({ origen: "caja", etiqueta: " Entrega del aumento de fondo " })).toBe(
+      "Entrega del aumento de fondo",
+    );
+    expect(etiquetaDeEntrada({ origen: "fondo" })).toBe(ETIQUETA_CAMBIO_FONDO);
+    expect(etiquetaDeEntrada({ origen: "fondo", etiqueta: "  " })).toBe(ETIQUETA_CAMBIO_FONDO);
+    expect(etiquetaDeEntrada({ origen: "caja" })).toBeNull();
+    expect(etiquetaDeEntrada({ origen: "gasto", etiqueta: null })).toBeNull();
+  });
+
+  it("el espejo en la caja madre dice de qué caja es", () => {
+    expect(textoEtiquetaConCaja("Entrega por aumento de fondo", "Gregorio Jurado")).toBe(
+      "Entrega por aumento de fondo · caja de Gregorio Jurado",
+    );
+  });
+
+  it("un movimiento nacido de un cambio de fondo no promete corregir el monto", () => {
+    expect(TEXTO_MENU_CORREGIR).toBe("Corregir (fecha, monto, notas)");
+    expect(TEXTO_MENU_CORREGIR_DE_FONDO).toBe("Corregir (fecha, notas)");
+  });
+});
+
+describe("caja madre: lo que cambió «debe estar en mi caja» sin mover efectivo", () => {
+  it("solo se pinta cuando el API manda una cifra distinta de cero", () => {
+    expect(cambioFondoPropioDe({ cambio_fondo_propio: 4000 })).toBe(4000);
+    expect(cambioFondoPropioDe({ cambio_fondo_propio: -2000 })).toBe(-2000);
+    expect(cambioFondoPropioDe({ cambio_fondo_propio: 0 })).toBeNull();
+    expect(cambioFondoPropioDe({ cambio_fondo_propio: 0.001 })).toBeNull();
+    expect(cambioFondoPropioDe({})).toBeNull();
+    expect(cambioFondoPropioDe({ cambio_fondo_propio: Number.NaN })).toBeNull();
+  });
+
+  it("con signo: cerrar la caja de Saab sube 4,000; el aumento de Gregorio baja 2,000", () => {
+    expect(textoCambioFondoPropio(4000, "MXN")).toBe("+$4,000.00");
+    expect(textoCambioFondoPropio(-2000, "MXN")).toBe("-$2,000.00");
+  });
+});
+
+describe("usuarios: dar de baja a alguien con la caja abierta", () => {
+  it("lee `caja_abierta` de la respuesta del API; ausente o mal formada ⇒ sin aviso", () => {
+    expect(cajaAbiertaDe({ id: "u", caja_abierta: { fondo_id: SAAB } })).toEqual({ fondo_id: SAAB });
+    for (const r of [null, undefined, {}, { caja_abierta: null }, { caja_abierta: {} }, { caja_abierta: { fondo_id: "" } }, { caja_abierta: { fondo_id: 7 } }]) {
+      expect(cajaAbiertaDe(r)).toBeNull();
+    }
+  });
+
+  it("el aviso dice qué hacer y lleva a su caja", () => {
+    const aviso = avisoCajaAbiertaAlDarDeBaja("Alexander E. Saab", SAAB);
+    expect(aviso.titulo).toBe("Alexander E. Saab tiene su caja chica abierta");
+    expect(aviso.descripcion).toContain("«Cerrar caja…»");
+    expect(aviso.href).toBe(`/admin/caja-chica/${SAAB}`);
+    expect(aviso.accion).toBe("Abrir su caja");
+    expect(avisoCajaAbiertaAlDarDeBaja(null, SAAB).titulo).toBe("Esta persona tiene su caja chica abierta");
+  });
+});

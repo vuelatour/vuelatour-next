@@ -48,6 +48,17 @@ import {
 import { ResumenMadreCard } from "@/components/admin/caja-chica/resumen-madre-card";
 import { HistorialPeriodoFiltro } from "@/components/admin/caja-chica/historial-periodo-filtro";
 import { porPagarDeFondo } from "@/lib/admin/gasto-por-pagar";
+import { CerrarCajaButton } from "@/components/admin/caja-chica/cerrar-caja-dialog";
+import { ReabrirCajaButton } from "@/components/admin/caja-chica/reabrir-caja-button";
+import {
+  TEXTO_CAJA_CERRADA_SIN_MOVIMIENTOS,
+  TITULO_BAJA_CON_CAJA_ABIERTA,
+  esCambioDeFondo,
+  estaDadoDeBaja,
+  etiquetaDeEntrada,
+  puedeGestionarCaja,
+  textoCierre,
+} from "@/lib/admin/caja-chica-fondo";
 import { PorPagarCaja } from "@/components/admin/caja-chica/por-pagar-caja";
 
 export const dynamic = "force-dynamic";
@@ -120,6 +131,13 @@ export default async function CajaFondoPage({
   // API). Sin `/me` no se ofrece: un botón que responde 403 es peor que nada.
   const me = await getMe().catch(() => null);
   const puedeExcel = puedeDescargarExcelCaja(me?.rol);
+  // Cerrar / reabrir la caja y cambiar el monto del fondo (23-dic-2026):
+  // los mismos roles (GESTION del API).
+  const puedeGestionar = puedeGestionarCaja(me?.rol);
+  // Caja CERRADA: se ve entera (historial, Excel) pero no admite movimientos.
+  const cajaCerrada = !fondo.activo;
+  const duenoDeBaja = estaDadoDeBaja(fondo.usuario);
+  const nombreDueno = fondo.usuario?.nombre ?? "esta persona";
   // «Ver en balance…» de cada gasto (15-oct-2026): los libros son de
   // ADMIN/ANALISTA (mismo corte que Conciliación); la línea «en qué hoja del
   // Excel está» la ve cualquiera que vea la fila.
@@ -180,7 +198,12 @@ export default async function CajaFondoPage({
       movimiento,
       key: `${e.origen}-${e.id}`,
       fechaFmt: fmtDate(e.fecha),
-      tipoLabel: CONCEPTO[e.tipo] ?? e.tipo,
+      // El nombre del renglón lo redacta el API cuando es un cambio de fondo,
+      // su entrega o la devolución de un cierre («Aumento de fondo»…).
+      tipoLabel: etiquetaDeEntrada(e) ?? CONCEPTO[e.tipo] ?? e.tipo,
+      etiqueta: etiquetaDeEntrada(e),
+      // Cambio del MONTO del fondo: no entra ni sale efectivo.
+      sinEfectivo: esCambioDeFondo(e),
       esGasto: e.origen === "gasto",
       descripcion: e.descripcion,
       vueloId: e.vuelo_id ?? null,
@@ -215,7 +238,7 @@ export default async function CajaFondoPage({
         <div>
           <p className="text-sm text-muted-foreground">
             {fondo.usuario?.rol ?? ""} · {fondo.moneda}
-            {!fondo.activo && " · Inactivo"}
+            {cajaCerrada && " · Caja cerrada"}
           </p>
           <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">
             {fondo.usuario?.nombre ?? "Fondo"}
@@ -230,15 +253,60 @@ export default async function CajaFondoPage({
               persona={fondo.usuario?.nombre ?? "Fondo"}
             />
           )}
-          <MovimientoButton
-            fondoId={fondo.id}
-            persona={fondo.usuario?.nombre ?? "Fondo"}
-            moneda={fondo.moneda}
-            usuarios={usuarios}
-            cajasFondeadas={cajasFondeadas}
-          />
+          {/* Una caja cerrada no admite movimientos (409 del API): primero
+              se reabre. */}
+          {!cajaCerrada && (
+            <MovimientoButton
+              fondoId={fondo.id}
+              persona={fondo.usuario?.nombre ?? "Fondo"}
+              moneda={fondo.moneda}
+              usuarios={usuarios}
+              cajasFondeadas={cajasFondeadas}
+            />
+          )}
+          {!cajaCerrada && puedeGestionar && (
+            <CerrarCajaButton fondoId={fondo.id} persona={nombreDueno} moneda={fondo.moneda} />
+          )}
         </div>
       </div>
+
+      {/* Caja CERRADA (23-dic-2026): quién y cuándo, y «Reabrir caja». */}
+      {cajaCerrada && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm"
+        >
+          <div>
+            <p className="font-medium">{textoCierre(fondo.cierre)}</p>
+            {fondo.cierre?.notas && (
+              <p className="mt-0.5 text-xs text-muted-foreground">{fondo.cierre.notas}</p>
+            )}
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {TEXTO_CAJA_CERRADA_SIN_MOVIMIENTOS}
+            </p>
+          </div>
+          {puedeGestionar && (
+            <ReabrirCajaButton
+              fondoId={fondo.id}
+              persona={nombreDueno}
+              moneda={fondo.moneda}
+              montoFondo={fondo.monto_fondo}
+              usuarioDadoDeBaja={duenoDeBaja}
+              size="default"
+            />
+          )}
+        </div>
+      )}
+
+      {/* Dado de baja con la caja abierta: se dice aquí para que se cierre. */}
+      {!cajaCerrada && duenoDeBaja && (
+        <p
+          role="status"
+          className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+        >
+          {TITULO_BAJA_CON_CAJA_ABIERTA}
+        </p>
+      )}
 
       {/* Métricas del fondo (pedido oficina 14-ago): saldo + fondo total +
           por reponer + última reposición, de un vistazo. La caja MADRE solo
@@ -283,15 +351,20 @@ export default async function CajaFondoPage({
                   <span className="text-muted-foreground">—</span>
                 )}
               </p>
-              <div className="mt-1">
-                <FondoMontoButton
-                  fondoId={fondo.id}
-                  montoActual={
-                    fondo.monto_fondo != null ? Number(fondo.monto_fondo) : null
-                  }
-                  persona={fondo.usuario?.nombre ?? "esta persona"}
-                />
-              </div>
+              {/* Una caja cerrada no cambia su fondo (409 del API). */}
+              {!cajaCerrada && (
+                <div className="mt-1">
+                  <FondoMontoButton
+                    fondoId={fondo.id}
+                    montoActual={
+                      fondo.monto_fondo != null ? Number(fondo.monto_fondo) : null
+                    }
+                    persona={fondo.usuario?.nombre ?? "esta persona"}
+                    moneda={fondo.moneda}
+                    tieneMadre={fondo.fondo_origen_id != null}
+                  />
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
@@ -361,6 +434,9 @@ export default async function CajaFondoPage({
               fondoId={fondo.id}
               montoActual={fondo.monto_fondo != null ? Number(fondo.monto_fondo) : null}
               persona={fondo.usuario?.nombre ?? "esta persona"}
+              moneda={fondo.moneda}
+              esAcumulada={fondo.es_acumulada === true}
+              tieneMadre={fondo.fondo_origen_id != null}
             />
           }
         />
@@ -418,6 +494,7 @@ export default async function CajaFondoPage({
               moneda={fondo.moneda}
               usuarios={usuarios}
               puedeDescargarExcel={puedeExcel}
+              cajaCerrada={cajaCerrada}
             />
           )}
         </CardContent>
