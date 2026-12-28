@@ -23,6 +23,7 @@
 
 import { fmtDateOnly } from "@/lib/datetime";
 import { puedeDescargarExcelCaja } from "@/lib/admin/caja-chica-excel";
+import { esDireccion } from "@/lib/admin/roles";
 import { hrefCajaChica, montoCaja, textoConteoMonto } from "@/lib/admin/caja-chica-madre";
 import type {
   CajaUsuario,
@@ -45,6 +46,54 @@ const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 export function puedeGestionarCaja(rol: string | null | undefined): boolean {
   return puedeDescargarExcelCaja(rol);
 }
+
+// =============================================================================
+// (0) La caja propia que fondea otra caja: solo consulta
+// =============================================================================
+
+/**
+ * CAJA PROPIA FONDEADA POR OTRA = SOLO CONSULTA (28-dic-2026, pedido de la
+ * caja madre: «que en su perfil de caja no puedan ellos mover, solo que vean
+ * su fondo y sus totales, pero desde el mío mover nada más»). Quien abre SU
+ * PROPIA caja, y esa caja la fondea otra, no la mueve: ni el monto del fondo,
+ * ni movimientos, ni cerrarla. La mueve quien la fondea (u otra persona de
+ * gestión). Dirección no tiene esta veda. Una caja sin madre (la caja madre
+ * misma, las de Dirección) no cambia.
+ *
+ * Es regla de PANTALLA: el API todavía acepta esas rutas a Administración y
+ * Facturación. Si el cliente la confirma, se repite en el API y este helper
+ * pasa a leer lo que el API mande.
+ */
+export function esCajaPropiaSoloConsulta(o: {
+  meId: string | null | undefined;
+  rol: string | null | undefined;
+  fondo: { usuario_id?: string | null; fondo_origen_id?: string | null };
+}): boolean {
+  if (!o.meId || !o.fondo.usuario_id) return false;
+  if (esDireccion(o.rol)) return false;
+  return o.fondo.usuario_id === o.meId && o.fondo.fondo_origen_id != null;
+}
+
+/**
+ * ¿Se pintan los controles que MUEVEN la caja («Registrar movimiento»,
+ * «Editar» del fondo, menús de sus movimientos)? Solo a quien el API se lo
+ * acepta (`puedeGestionarCaja`) y nunca en la caja propia de solo consulta.
+ * Sin rol (`/me` no contestó) se siguen ofreciendo, como hasta hoy: decide
+ * el API.
+ */
+export function muestraControlesDeCaja(o: {
+  meId: string | null | undefined;
+  rol: string | null | undefined;
+  fondo: { usuario_id?: string | null; fondo_origen_id?: string | null };
+}): boolean {
+  if (esCajaPropiaSoloConsulta(o)) return false;
+  return o.rol == null || puedeGestionarCaja(o.rol);
+}
+
+export const TEXTO_CAJA_PROPIA_SOLO_CONSULTA =
+  "Esta es tu caja: aquí consultas tu fondo, tus gastos y tus totales. Las reposiciones, los aumentos de fondo y las correcciones los registra quien te fondea la caja.";
+export const TEXTO_MOVIMIENTO_SOLO_CONSULTA =
+  "Este movimiento lo corrige quien te fondea la caja.";
 
 // =============================================================================
 // (1) Cerrar caja

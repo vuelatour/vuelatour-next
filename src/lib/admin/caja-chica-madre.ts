@@ -486,6 +486,21 @@ export interface FilaColaboradorResumen {
   porReponer: string;
   porReponerTono: "ok" | "ambar";
   ultimaReposicion: string;
+  /** Datos crudos para «Cambiar fondo» desde la caja madre (28-dic-2026). */
+  moneda: MonedaCaja;
+  montoFondo: number | null;
+  /**
+   * El fondo de esta caja se puede cambiar desde la fila: es de fondo FIJO y
+   * el API mandó su monto (sin la llave, API previo, no se ofrece: el diálogo
+   * no sabría cuánto tiene hoy y no preguntaría por la entrega).
+   */
+  cambiaFondo: boolean;
+}
+
+export const TEXTO_CAMBIAR_FONDO = "Cambiar fondo";
+/** Tooltip del control de la fila. */
+export function tituloCambiarFondo(nombre: string): string {
+  return `Aumenta o reduce el fondo de ${nombre} desde aquí: te pregunta si ya le entregaste la diferencia.`;
 }
 
 /**
@@ -517,6 +532,9 @@ export function filasColaboradoresResumen(fondo: {
         ultimaReposicion: c.ultima_reposicion
           ? `${fmtDateOnly(c.ultima_reposicion.fecha)} · ${montoCaja(Number(c.ultima_reposicion.monto), c.moneda)}`
           : "Ninguna",
+        moneda: c.moneda,
+        montoFondo: fondoAsignado != null && Number.isFinite(fondoAsignado) ? fondoAsignado : null,
+        cambiaFondo: c.es_acumulada !== true && c.monto_fondo !== undefined,
       };
     });
 }

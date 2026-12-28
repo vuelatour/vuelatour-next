@@ -143,7 +143,13 @@ export default async function CajaChicaPage({
       ) : (
         <Card>
           <CardContent className="p-0">
-            <FondosTable fondos={fondos} usuarios={usuarios} puedeGestionar={puedeGestionar} />
+            <FondosTable
+              fondos={fondos}
+              usuarios={usuarios}
+              puedeGestionar={puedeGestionar}
+              meId={me?.id ?? null}
+              rol={me?.rol ?? null}
+            />
           </CardContent>
         </Card>
       )}

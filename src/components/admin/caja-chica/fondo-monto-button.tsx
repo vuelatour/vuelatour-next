@@ -49,6 +49,8 @@ export function FondoMontoButton({
   moneda = "MXN",
   esAcumulada = false,
   tieneMadre = false,
+  etiqueta,
+  titulo,
 }: {
   fondoId: string;
   montoActual: number | null;
@@ -58,6 +60,11 @@ export function FondoMontoButton({
   esAcumulada?: boolean;
   /** La fondea otra caja: la entrega deja además su espejo allá. */
   tieneMadre?: boolean;
+  /** Texto del botón cuando no es el «Editar» de la tarjeta (28-dic-2026:
+   *  «Cambiar fondo» en cada fila de la caja madre). */
+  etiqueta?: string;
+  /** Tooltip del botón, con el nombre de la persona en la fila. */
+  titulo?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [monto, setMonto] = useState("");
@@ -103,11 +110,11 @@ export function FondoMontoButton({
       <button
         type="button"
         onClick={abrir}
-        title="Fijar o editar el monto del fondo"
+        title={titulo ?? "Fijar o editar el monto del fondo"}
         className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
         <PencilSquareIcon className="h-3.5 w-3.5" />
-        {montoActual != null ? "Editar" : "Fijar fondo"}
+        {montoActual == null ? "Fijar fondo" : (etiqueta ?? "Editar")}
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>

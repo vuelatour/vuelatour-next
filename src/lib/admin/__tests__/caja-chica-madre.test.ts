@@ -365,6 +365,10 @@ describe("fondo consolidado de la caja madre", () => {
       porReponer: "$3,199.91",
       porReponerTono: "ambar",
       ultimaReposicion: "15/10/2026 · $5,000.00",
+      // Para «Cambiar fondo» desde la caja madre (28-dic-2026).
+      moneda: "MXN",
+      montoFondo: 5000,
+      cambiaFondo: true,
     });
     expect(filas[1]).toMatchObject({ porReponer: "$0.00", porReponerTono: "ok", gastosPendientes: "sin gastos" });
     expect(filas[2]).toMatchObject({
@@ -376,6 +380,10 @@ describe("fondo consolidado de la caja madre", () => {
     });
     // API previo (sin los aditivos): nada se inventa.
     expect(filas[3]).toMatchObject({ fondoAsignado: "—", efectivo: "—", efectivoTono: "neutro", gastosPendientes: "—" });
+    // «Cambiar fondo»: solo en cajas de fondo FIJO cuyo monto mandó el API.
+    expect(filas.map((f) => f.cambiaFondo)).toEqual([true, true, false, false]);
+    expect(filas[2].montoFondo).toBeNull();
+    expect(filas[3].montoFondo).toBeNull();
     expect(filasColaboradoresResumen({ cajas_fondeadas: null })).toEqual([]);
     expect(filasColaboradoresResumen({})).toEqual([]);
   });

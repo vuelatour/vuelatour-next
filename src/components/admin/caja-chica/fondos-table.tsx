@@ -7,6 +7,7 @@ import {
   ETIQUETA_USUARIO_BAJA,
   TITULO_BAJA_CON_CAJA_ABIERTA,
   estaDadoDeBaja,
+  muestraControlesDeCaja,
 } from "@/lib/admin/caja-chica-fondo";
 import type { CajaFondo } from "@/types/caja-chica";
 
@@ -17,11 +18,18 @@ export function FondosTable({
   fondos,
   usuarios,
   puedeGestionar = true,
+  meId = null,
+  rol = null,
 }: {
   fondos: CajaFondo[];
   usuarios: { id: string; nombre: string }[];
   /** Quien puede cerrar una caja (espejo de GESTION del API). */
   puedeGestionar?: boolean;
+  /** Quién mira (28-dic-2026): el menú ⋯ no sale a quien no mueve esa caja
+   *  (`muestraControlesDeCaja`: su propia caja fondeada por otra, o un rol
+   *  sin gestión). Sin rol se ofrece, como hasta hoy. */
+  meId?: string | null;
+  rol?: string | null;
 }) {
   const columns: Array<DataTableColumn<CajaFondo>> = [
     {
@@ -129,7 +137,10 @@ export function FondosTable({
       headClassName: "w-10",
       // La celda de acciones no debe navegar al abrir el menú.
       noLink: true,
-      cell: (f) => <FondoActions fondo={f} usuarios={usuarios} puedeCerrar={puedeGestionar} />,
+      cell: (f) =>
+        muestraControlesDeCaja({ meId, rol, fondo: f }) ? (
+          <FondoActions fondo={f} usuarios={usuarios} puedeCerrar={puedeGestionar} />
+        ) : null,
     },
   ];
 

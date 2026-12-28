@@ -52,10 +52,13 @@ import { CerrarCajaButton } from "@/components/admin/caja-chica/cerrar-caja-dial
 import { ReabrirCajaButton } from "@/components/admin/caja-chica/reabrir-caja-button";
 import {
   TEXTO_CAJA_CERRADA_SIN_MOVIMIENTOS,
+  TEXTO_CAJA_PROPIA_SOLO_CONSULTA,
   TITULO_BAJA_CON_CAJA_ABIERTA,
+  esCajaPropiaSoloConsulta,
   esCambioDeFondo,
   estaDadoDeBaja,
   etiquetaDeEntrada,
+  muestraControlesDeCaja,
   puedeGestionarCaja,
   textoCierre,
 } from "@/lib/admin/caja-chica-fondo";
@@ -134,6 +137,13 @@ export default async function CajaFondoPage({
   // Cerrar / reabrir la caja y cambiar el monto del fondo (23-dic-2026):
   // los mismos roles (GESTION del API).
   const puedeGestionar = puedeGestionarCaja(me?.rol);
+  // Quién MUEVE esta caja desde aquí (28-dic-2026, pedido de la caja madre:
+  // «que en su perfil de caja no puedan ellos mover, solo que vean su fondo y
+  // sus totales»): los controles solo a quien el API se los acepta, y nunca
+  // al dueño de una caja que le fondea otra (la mueve quien la fondea).
+  const quienMira = { meId: me?.id, rol: me?.rol, fondo };
+  const soloConsultaPropia = esCajaPropiaSoloConsulta(quienMira);
+  const controlesDeCaja = muestraControlesDeCaja(quienMira);
   // Caja CERRADA: se ve entera (historial, Excel) pero no admite movimientos.
   const cajaCerrada = !fondo.activo;
   const duenoDeBaja = estaDadoDeBaja(fondo.usuario);
@@ -255,7 +265,7 @@ export default async function CajaFondoPage({
           )}
           {/* Una caja cerrada no admite movimientos (409 del API): primero
               se reabre. */}
-          {!cajaCerrada && (
+          {!cajaCerrada && controlesDeCaja && (
             <MovimientoButton
               fondoId={fondo.id}
               persona={fondo.usuario?.nombre ?? "Fondo"}
@@ -264,7 +274,7 @@ export default async function CajaFondoPage({
               cajasFondeadas={cajasFondeadas}
             />
           )}
-          {!cajaCerrada && puedeGestionar && (
+          {!cajaCerrada && puedeGestionar && !soloConsultaPropia && (
             <CerrarCajaButton fondoId={fondo.id} persona={nombreDueno} moneda={fondo.moneda} />
           )}
         </div>
@@ -285,7 +295,7 @@ export default async function CajaFondoPage({
               {TEXTO_CAJA_CERRADA_SIN_MOVIMIENTOS}
             </p>
           </div>
-          {puedeGestionar && (
+          {puedeGestionar && !soloConsultaPropia && (
             <ReabrirCajaButton
               fondoId={fondo.id}
               persona={nombreDueno}
@@ -296,6 +306,17 @@ export default async function CajaFondoPage({
             />
           )}
         </div>
+      )}
+
+      {/* Su propia caja, fondeada por otra: se ve entera pero no se mueve. */}
+      {soloConsultaPropia && (
+        <p
+          role="status"
+          data-caja-solo-consulta=""
+          className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+        >
+          {TEXTO_CAJA_PROPIA_SOLO_CONSULTA}
+        </p>
       )}
 
       {/* Dado de baja con la caja abierta: se dice aquí para que se cierre. */}
@@ -352,7 +373,7 @@ export default async function CajaFondoPage({
                 )}
               </p>
               {/* Una caja cerrada no cambia su fondo (409 del API). */}
-              {!cajaCerrada && (
+              {!cajaCerrada && controlesDeCaja && (
                 <div className="mt-1">
                   <FondoMontoButton
                     fondoId={fondo.id}
@@ -429,15 +450,18 @@ export default async function CajaFondoPage({
         <ResumenMadreCard
           fondo={fondo}
           resumen={resumenMadre}
+          cambiarFondos={!cajaCerrada && controlesDeCaja}
           editar={
-            <FondoMontoButton
-              fondoId={fondo.id}
-              montoActual={fondo.monto_fondo != null ? Number(fondo.monto_fondo) : null}
-              persona={fondo.usuario?.nombre ?? "esta persona"}
-              moneda={fondo.moneda}
-              esAcumulada={fondo.es_acumulada === true}
-              tieneMadre={fondo.fondo_origen_id != null}
-            />
+            controlesDeCaja ? (
+              <FondoMontoButton
+                fondoId={fondo.id}
+                montoActual={fondo.monto_fondo != null ? Number(fondo.monto_fondo) : null}
+                persona={fondo.usuario?.nombre ?? "esta persona"}
+                moneda={fondo.moneda}
+                esAcumulada={fondo.es_acumulada === true}
+                tieneMadre={fondo.fondo_origen_id != null}
+              />
+            ) : undefined
           }
         />
       )}
@@ -495,6 +519,7 @@ export default async function CajaFondoPage({
               usuarios={usuarios}
               puedeDescargarExcel={puedeExcel}
               cajaCerrada={cajaCerrada}
+              soloConsulta={!controlesDeCaja}
             />
           )}
         </CardContent>

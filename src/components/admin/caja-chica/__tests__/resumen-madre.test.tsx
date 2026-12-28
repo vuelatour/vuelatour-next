@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ResumenMadreCard } from "../resumen-madre-card";
 import {
   ETIQUETA_SALIDAS_PENDIENTES,
@@ -20,6 +20,15 @@ import {
   TEXTO_SIN_FONDO_TOTAL,
 } from "@/lib/admin/caja-chica-madre";
 import type { CajaFondeada, ResumenCajaMadre } from "@/types/caja-chica";
+
+// La card monta el diálogo del monto del fondo en cada fila (28-dic-2026):
+// su action y el toast no se cargan de verdad en la prueba.
+vi.mock("sonner", () => ({
+  toast: Object.assign(() => {}, { error: () => {}, success: () => {} }),
+}));
+vi.mock("@/app/admin/caja-chica/actions", () => ({
+  cambiarMontoFondoAction: vi.fn(),
+}));
 
 const GREGORIO = "9a6b0c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d";
 const ALEXANDER = "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e";
@@ -168,7 +177,9 @@ describe("ResumenMadreCard", () => {
     const src = readFileSync(path.resolve(__dirname, "../../../../app/admin/caja-chica/[id]/page.tsx"), "utf8");
     expect(src).toContain("const resumenMadre = resumenMadreDeFondo(fondo);");
     expect(src).toContain("const esMadre = resumenMadre != null;");
-    expect(src).toContain("{resumenMadre && (\n        <ResumenMadreCard\n          fondo={fondo}\n          resumen={resumenMadre}\n          editar={\n            <FondoMontoButton");
+    expect(src).toContain(
+      "{resumenMadre && (\n        <ResumenMadreCard\n          fondo={fondo}\n          resumen={resumenMadre}\n          cambiarFondos={!cajaCerrada && controlesDeCaja}\n          editar={\n            controlesDeCaja ? (\n              <FondoMontoButton",
+    );
     expect(src).toContain("{!fondo.es_acumulada && !esMadre && (");
     expect(src).toContain("{!fondo.es_acumulada && !esMadre && fondo.monto_fondo != null && (");
   });

@@ -17,8 +17,10 @@ import {
   OPCION_NO_DEVOLVIO,
   OPCION_NO_ENTREGA,
   OPCION_SI_DEVOLVIO,
+  TEXTO_CAJA_PROPIA_SOLO_CONSULTA,
   TEXTO_MENU_CORREGIR,
   TEXTO_MENU_CORREGIR_DE_FONDO,
+  TEXTO_MOVIMIENTO_SOLO_CONSULTA,
   avisoCajaAbiertaAlDarDeBaja,
   cajaAbiertaDe,
   cambioFondoPropioDe,
@@ -26,8 +28,10 @@ import {
   consecuenciasCierre,
   cuerpoCambioMonto,
   cuerpoCierre,
+  esCajaPropiaSoloConsulta,
   esCambioDeFondo,
   estaDadoDeBaja,
+  muestraControlesDeCaja,
   etiquetaDeEntrada,
   explicacionEfectivo,
   explicacionEntrega,
@@ -89,6 +93,59 @@ describe("quién gestiona cajas", () => {
     for (const rol of ["SOCIO", "COORDINADOR", "PILOTO", "MECANICO", "", null, undefined]) {
       expect(puedeGestionarCaja(rol)).toBe(false);
     }
+  });
+});
+
+describe("la caja propia que fondea otra caja: solo consulta (28-dic-2026)", () => {
+  const YO = "u-oficina";
+  const MADRE = "f-madre";
+  const mia = { usuario_id: YO, fondo_origen_id: MADRE };
+  const deOtro = { usuario_id: "u-piloto", fondo_origen_id: MADRE };
+  const miaSinMadre = { usuario_id: YO, fondo_origen_id: null };
+
+  it("el dueño de una caja fondeada por otra no la mueve, aunque su rol gestione cajas", () => {
+    for (const rol of ["ADMIN", "FACTURACION"]) {
+      expect(esCajaPropiaSoloConsulta({ meId: YO, rol, fondo: mia })).toBe(true);
+      expect(muestraControlesDeCaja({ meId: YO, rol, fondo: mia })).toBe(false);
+    }
+  });
+
+  it("la caja de OTRA persona sí la mueve: es como hasta hoy", () => {
+    expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "ADMIN", fondo: deOtro })).toBe(false);
+    expect(muestraControlesDeCaja({ meId: YO, rol: "ADMIN", fondo: deOtro })).toBe(true);
+  });
+
+  it("una caja SIN madre (la caja madre misma) la sigue moviendo su dueña", () => {
+    expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "ADMIN", fondo: miaSinMadre })).toBe(false);
+    expect(muestraControlesDeCaja({ meId: YO, rol: "ADMIN", fondo: miaSinMadre })).toBe(true);
+    // Sin la llave (API previo) tampoco se veda nada.
+    expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "ADMIN", fondo: { usuario_id: YO } })).toBe(false);
+  });
+
+  it("Dirección no tiene esta veda", () => {
+    expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "DIRECCION", fondo: mia })).toBe(false);
+    expect(muestraControlesDeCaja({ meId: YO, rol: "DIRECCION", fondo: mia })).toBe(true);
+  });
+
+  it("un rol que solo consulta cajas no ve controles en ninguna (el API le respondería 403)", () => {
+    for (const rol of ["SOCIO", "COORDINADOR"]) {
+      expect(muestraControlesDeCaja({ meId: YO, rol, fondo: deOtro })).toBe(false);
+      expect(muestraControlesDeCaja({ meId: YO, rol, fondo: miaSinMadre })).toBe(false);
+    }
+  });
+
+  it("sin saber quién mira (`/me` no contestó) no se veda nada y los controles siguen: decide el API", () => {
+    expect(esCajaPropiaSoloConsulta({ meId: null, rol: null, fondo: mia })).toBe(false);
+    expect(esCajaPropiaSoloConsulta({ meId: undefined, rol: "ADMIN", fondo: mia })).toBe(false);
+    expect(muestraControlesDeCaja({ meId: null, rol: null, fondo: mia })).toBe(true);
+    expect(muestraControlesDeCaja({ meId: undefined, rol: undefined, fondo: deOtro })).toBe(true);
+  });
+
+  it("los textos dicen quién registra los movimientos, sin prometer nada más", () => {
+    expect(TEXTO_CAJA_PROPIA_SOLO_CONSULTA).toBe(
+      "Esta es tu caja: aquí consultas tu fondo, tus gastos y tus totales. Las reposiciones, los aumentos de fondo y las correcciones los registra quien te fondea la caja.",
+    );
+    expect(TEXTO_MOVIMIENTO_SOLO_CONSULTA).toBe("Este movimiento lo corrige quien te fondea la caja.");
   });
 });
 

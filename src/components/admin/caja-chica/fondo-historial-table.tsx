@@ -21,6 +21,7 @@ import {
   CONECTOR_CAJA_DE,
   MONTO_SIN_EFECTIVO,
   TEXTO_CAJA_CERRADA_SIN_MOVIMIENTOS,
+  TEXTO_MOVIMIENTO_SOLO_CONSULTA,
   TEXTO_SIN_EFECTIVO,
   TITULO_SIN_EFECTIVO,
   textoEtiquetaConCaja,
@@ -87,6 +88,7 @@ export function FondoHistorialTable({
   usuarios,
   puedeDescargarExcel = false,
   cajaCerrada = false,
+  soloConsulta = false,
 }: {
   movimientos: MovimientoFondoRow[];
   aircraft: AvionCatalogoGasto[];
@@ -101,6 +103,10 @@ export function FondoHistorialTable({
   /** Caja CERRADA (23-dic-2026): sus movimientos no se corrigen ni se
    *  eliminan (el API responde 409 `CAJA_CERRADA`); primero se reabre. */
   cajaCerrada?: boolean;
+  /** Quien mira no mueve esta caja (28-dic-2026: su propia caja fondeada por
+   *  otra, o un rol sin gestión): sus movimientos se ven sin menú. Los
+   *  GASTOS conservan el suyo (son del módulo de Gastos). */
+  soloConsulta?: boolean;
 }) {
   // Editar/eliminar el gasto sin salir de caja chica; al cambiar el medio de
   // pago (p.ej. era tarjeta), el movimiento desaparece del fondo solo.
@@ -124,6 +130,8 @@ export function FondoHistorialTable({
         </span>
       ) : cajaCerrada ? (
         <span className="sr-only">{TEXTO_CAJA_CERRADA_SIN_MOVIMIENTOS}</span>
+      ) : soloConsulta ? (
+        <span className="sr-only">{TEXTO_MOVIMIENTO_SOLO_CONSULTA}</span>
       ) : (
         <MovimientoActions
           movimiento={m.movimiento}

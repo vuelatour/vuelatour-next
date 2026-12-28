@@ -14853,3 +14853,52 @@ que la diferencia se metía a mano en una reposición.
   Visto en Chrome con el arnés (API simulado): cierre sin efectivo, con
   efectivo (botón apagado hasta contestar) y bloqueado; monto 5,000 a 7,000 y
   a 3,000; reabrir; menú ⋯. No se vio con datos reales ni con sesión.
+
+## Caja chica: «Cambiar fondo» desde la caja madre y caja propia en solo consulta (28-dic-2026)
+
+Pedido de la caja madre tras usar el aumento de fondo: «¿se pudiera hacer el
+aumento de fondo desde mi perfil nada más? Que yo aquí les coloque su aumento
+de fondo directo… que en su perfil de caja no puedan ellos mover, solo que
+vean su fondo y sus totales, pero desde el mío mover nada más». Sin cambio en
+el API (usa `POST fondos/:id/monto` del 0.0.162).
+
+- **«Cambiar fondo» en cada fila de «Por colaborador»**
+  (`resumen-madre-card.tsx`, prop `cambiarFondos`): bajo el «Fondo asignado»
+  de cada caja de fondo FIJO va el MISMO `FondoMontoButton` del detalle
+  (`etiqueta` «Cambiar fondo» + `titulo` con el nombre; siempre con
+  `tieneMadre`). No hay otro formulario: mismo diálogo, misma pregunta «¿ya
+  entregaste la diferencia?», misma action (`cambiarMontoFondoAction`, que ya
+  revalida la caja hija y la madre). Los datos crudos salen de
+  `filasColaboradoresResumen` (`moneda`, `montoFondo`, `cambiaFondo`):
+  `cambiaFondo` es false en una caja acumulada y cuando el API no mandó
+  `monto_fondo` (API previo: el diálogo no sabría cuánto tiene hoy y no
+  preguntaría por la entrega). La card sigue sin hooks; el botón es el
+  componente cliente.
+- **Caja propia fondeada por otra = solo consulta**
+  (`esCajaPropiaSoloConsulta` de `lib/admin/caja-chica-fondo.ts`): quien abre
+  SU caja, y esa caja tiene `fondo_origen_id`, no ve «Registrar movimiento»,
+  «Editar» del fondo, «Cerrar caja…», «Reabrir caja» ni el menú de sus
+  movimientos; ve una banda que lo dice
+  (`TEXTO_CAJA_PROPIA_SOLO_CONSULTA`). Los menús de sus GASTOS se quedan (son
+  del módulo de Gastos). Dirección no tiene la veda; una caja sin madre (la
+  caja madre misma) tampoco. En la lista, su fila no trae el menú ⋯.
+- **UNA regla para pintar controles**: `muestraControlesDeCaja({meId, rol,
+  fondo})` = no es la caja propia de solo consulta **y** el rol gestiona cajas
+  (`puedeGestionarCaja`). De paso, SOCIO y COORDINADOR (que leen cajas pero no
+  las mueven: el API les respondía 403) dejaron de ver «Registrar movimiento»
+  y «Editar». Sin rol (`/me` no contestó) los controles siguen, como antes:
+  decide el API. La usan el detalle (`controlesDeCaja`) y la lista
+  (`fondos-table.tsx`, props `meId` y `rol`).
+- **Es regla de PANTALLA, no del API**: Administración y Facturación siguen
+  pasando el `@Roles` de las rutas de caja chica también en su propia caja.
+  Quedó así a propósito, a la espera de que el cliente confirme la regla
+  exacta (¿solo la propia?, ¿solo la dueña de la caja madre mueve las de sus
+  colaboradores?). Cuando se confirme, el candado va al API y este helper pasa
+  a leer lo que el API mande. Al 28-dic-2026, de las cajas fondeadas por la
+  caja madre solo dos son de personal de oficina; las de pilotos ya eran de
+  solo consulta (la app no mueve la caja y el API rechaza su rol).
+- Pruebas: `caja-chica/__tests__/cambiar-fondo-desde-madre.test.tsx` (control
+  por fila, etiqueta del botón, historial sin menú y cableado de página y
+  lista), `lib/admin/__tests__/caja-chica-fondo.test.ts` («la caja propia que
+  fondea otra caja») y `caja-chica-madre.test.ts` (`cambiaFondo`). No se vio
+  en navegador ni con sesión real.

@@ -17,6 +17,7 @@ import {
   ETIQUETA_POR_SOLICITAR,
   ETIQUETA_SALIDAS_PENDIENTES,
   NOTA_FONDO_PROPIO,
+  TEXTO_CAMBIAR_FONDO,
   TITULO_COLABORADORES,
   TITULO_MI_CAJA,
   TITULO_RESUMEN_MADRE,
@@ -27,6 +28,7 @@ import {
   salidasPendientesDe,
   textoCajas,
   textoConteoMonto,
+  tituloCambiarFondo,
   tituloEnlaceCaja,
   type TonoCuadre,
 } from "@/lib/admin/caja-chica-madre";
@@ -35,6 +37,7 @@ import {
   cambioFondoPropioDe,
   textoCambioFondoPropio,
 } from "@/lib/admin/caja-chica-fondo";
+import { FondoMontoButton } from "./fondo-monto-button";
 
 const CLASE_TONO_SOLICITAR = {
   ambar: "text-amber-600 dark:text-amber-400",
@@ -61,10 +64,18 @@ export function ResumenMadreCard({
   fondo,
   resumen,
   editar,
+  cambiarFondos = false,
 }: {
   fondo: Pick<CajaFondoDetail, "moneda" | "cajas_fondeadas">;
   resumen: ResumenCajaMadre;
   editar?: ReactNode;
+  /**
+   * «Cambiar fondo» en cada fila (28-dic-2026, pedido de la caja madre: «que
+   * yo aquí les coloque su aumento de fondo directo»): el MISMO diálogo del
+   * monto del fondo (`FondoMontoButton`), abierto desde aquí. Lo decide la
+   * página (quien puede gestionar la caja); solo en cajas de fondo fijo.
+   */
+  cambiarFondos?: boolean;
 }) {
   const m = (n: number | null | undefined) => (n == null ? "—" : montoCaja(Number(n), fondo.moneda));
   const filas = filasColaboradoresResumen(fondo);
@@ -127,7 +138,22 @@ export function ResumenMadreCard({
                         <span className="ml-2 text-[11px] text-muted-foreground">gasta de su bolsa</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{f.fondoAsignado}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      {f.fondoAsignado}
+                      {cambiarFondos && f.cambiaFondo && (
+                        <div className="mt-0.5 flex justify-end" data-cambiar-fondo="">
+                          <FondoMontoButton
+                            fondoId={f.fondoId}
+                            montoActual={f.montoFondo}
+                            persona={f.nombre}
+                            moneda={f.moneda}
+                            tieneMadre
+                            etiqueta={TEXTO_CAMBIAR_FONDO}
+                            titulo={tituloCambiarFondo(f.nombre)}
+                          />
+                        </div>
+                      )}
+                    </td>
                     <td
                       className={`px-3 py-2 text-right tabular-nums ${
                         f.efectivoTono === "rojo" ? "text-destructive" : ""

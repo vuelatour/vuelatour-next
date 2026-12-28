@@ -365,8 +365,10 @@ describe("cableado · nada destructivo sin vista previa ni respuesta", () => {
   it("el detalle de una caja cerrada no registra movimientos y ofrece reabrir", () => {
     const src = leer("../../../../app/admin/caja-chica/[id]/page.tsx");
     expect(src).toMatch(/const cajaCerrada = !fondo\.activo;/);
-    expect(src).toMatch(/\{!cajaCerrada && \(\s*<MovimientoButton/);
-    expect(src).toMatch(/\{!cajaCerrada && puedeGestionar && \(\s*<CerrarCajaButton/);
+    // 28-dic-2026: además, solo para quien mueve esa caja (ver
+    // `cambiar-fondo-desde-madre.test.tsx`).
+    expect(src).toMatch(/\{!cajaCerrada && controlesDeCaja && \(\s*<MovimientoButton/);
+    expect(src).toMatch(/\{!cajaCerrada && puedeGestionar && !soloConsultaPropia && \(\s*<CerrarCajaButton/);
     expect(src).toMatch(/<ReabrirCajaButton/);
     expect(src).toMatch(/cajaCerrada=\{cajaCerrada\}/);
     expect(src).toMatch(/sinEfectivo: esCambioDeFondo\(e\)/);
