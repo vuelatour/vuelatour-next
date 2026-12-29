@@ -43,6 +43,13 @@ export interface CajaFondo {
    * antes de que existiera la bitácora; ausente = caja abierta o API previo.
    */
   cierre?: CierreCaja | null;
+  /**
+   * ADITIVO (28-dic-2026, API 0.0.164, invariante 157 del API): ¿quien
+   * pregunta tiene esta caja en SOLO CONSULTA (es la suya y la fondea otra)?
+   * Es la misma regla con la que el API rechaza sus escrituras (403
+   * `CAJA_PROPIA_SOLO_CONSULTA`). Ausente = API previo.
+   */
+  caja_propia_solo_consulta?: boolean;
 }
 
 export interface CajaMovimiento {

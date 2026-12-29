@@ -12,15 +12,18 @@ import { describe, expect, it } from "vitest";
 import {
   BOTON_REABRIR_CAJA,
   ETIQUETA_CAMBIO_FONDO,
+  ETIQUETA_SE_FONDEA_DESDE,
   HREF_CAJAS_ABIERTAS,
   HREF_CAJAS_CERRADAS,
   OPCION_NO_DEVOLVIO,
   OPCION_NO_ENTREGA,
   OPCION_SI_DEVOLVIO,
   TEXTO_CAJA_PROPIA_SOLO_CONSULTA,
+  TEXTO_MADRE_SIN_NOMBRE,
   TEXTO_MENU_CORREGIR,
   TEXTO_MENU_CORREGIR_DE_FONDO,
   TEXTO_MOVIMIENTO_SOLO_CONSULTA,
+  TEXTO_VINCULO_SOLO_CONSULTA,
   avisoCajaAbiertaAlDarDeBaja,
   cajaAbiertaDe,
   cambioFondoPropioDe,
@@ -32,6 +35,7 @@ import {
   esCambioDeFondo,
   estaDadoDeBaja,
   muestraControlesDeCaja,
+  nombreCajaMadre,
   etiquetaDeEntrada,
   explicacionEfectivo,
   explicacionEntrega,
@@ -146,6 +150,81 @@ describe("la caja propia que fondea otra caja: solo consulta (28-dic-2026)", () 
       "Esta es tu caja: aquí consultas tu fondo, tus gastos y tus totales. Las reposiciones, los aumentos de fondo y las correcciones los registra quien te fondea la caja.",
     );
     expect(TEXTO_MOVIMIENTO_SOLO_CONSULTA).toBe("Este movimiento lo corrige quien te fondea la caja.");
+  });
+});
+
+describe("la regla es del API (0.0.164): el panel lee `caja_propia_solo_consulta`", () => {
+  const YO = "u-oficina";
+  const MADRE = "f-madre";
+  const mia = { usuario_id: YO, fondo_origen_id: MADRE };
+  const deOtro = { usuario_id: "u-piloto", fondo_origen_id: MADRE };
+
+  it("lo que manda el API gana sobre la regla local, en los dos sentidos", () => {
+    // El API dice que SÍ es de solo consulta: no hay controles.
+    const siApi = { ...mia, caja_propia_solo_consulta: true };
+    expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "ADMIN", fondo: siApi })).toBe(true);
+    expect(muestraControlesDeCaja({ meId: YO, rol: "ADMIN", fondo: siApi })).toBe(false);
+    // El API dice que NO (aunque la regla local diría que sí): manda el API,
+    // que es quien acepta o rechaza la escritura.
+    const noApi = { ...mia, caja_propia_solo_consulta: false };
+    expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "ADMIN", fondo: noApi })).toBe(false);
+    expect(muestraControlesDeCaja({ meId: YO, rol: "ADMIN", fondo: noApi })).toBe(true);
+  });
+
+  it("con la respuesta del API no hace falta saber quién mira (`/me` caído)", () => {
+    const siApi = { ...mia, caja_propia_solo_consulta: true };
+    expect(esCajaPropiaSoloConsulta({ meId: null, rol: null, fondo: siApi })).toBe(true);
+    expect(muestraControlesDeCaja({ meId: null, rol: null, fondo: siApi })).toBe(false);
+  });
+
+  it("la caja de otra persona llega en false: se mueve como siempre", () => {
+    const fila = { ...deOtro, caja_propia_solo_consulta: false };
+    expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "FACTURACION", fondo: fila })).toBe(false);
+    expect(muestraControlesDeCaja({ meId: YO, rol: "FACTURACION", fondo: fila })).toBe(true);
+  });
+
+  it("un rol que solo consulta cajas sigue sin controles aunque el API diga false", () => {
+    const fila = { ...deOtro, caja_propia_solo_consulta: false };
+    expect(muestraControlesDeCaja({ meId: YO, rol: "SOCIO", fondo: fila })).toBe(false);
+  });
+
+  it("API previo (sin la llave, o null): respaldo con la regla local, idéntica a la del 28-dic", () => {
+    expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "ADMIN", fondo: mia })).toBe(true);
+    expect(
+      esCajaPropiaSoloConsulta({
+        meId: YO,
+        rol: "ADMIN",
+        fondo: { ...mia, caja_propia_solo_consulta: null },
+      }),
+    ).toBe(true);
+    expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "DIRECCION", fondo: mia })).toBe(false);
+    expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "ADMIN", fondo: deOtro })).toBe(false);
+  });
+});
+
+describe("Usuarios: el vínculo de la caja propia fondeada por otra solo se consulta", () => {
+  const opciones = [
+    { fondoId: "f-madre", nombre: "Encargada de caja" },
+    { fondoId: "f-otra", nombre: "Persona de oficina" },
+  ];
+
+  it("dice de qué caja se fondea, con el nombre de la opción que coincide", () => {
+    expect(nombreCajaMadre("f-madre", opciones)).toBe("Encargada de caja");
+  });
+
+  it("si la caja madre no está entre las leídas no se inventa un nombre", () => {
+    expect(nombreCajaMadre("f-no-esta", opciones)).toBe(TEXTO_MADRE_SIN_NOMBRE);
+    expect(nombreCajaMadre(null, opciones)).toBe(TEXTO_MADRE_SIN_NOMBRE);
+    expect(nombreCajaMadre("f-x", [{ fondoId: "f-x", nombre: "—" }])).toBe(TEXTO_MADRE_SIN_NOMBRE);
+    expect(nombreCajaMadre("f-x", [{ fondoId: "f-x", nombre: "  " }])).toBe(TEXTO_MADRE_SIN_NOMBRE);
+    expect(TEXTO_MADRE_SIN_NOMBRE).toBe("otra caja");
+  });
+
+  it("los textos del diálogo", () => {
+    expect(ETIQUETA_SE_FONDEA_DESDE).toBe("Se fondea desde");
+    expect(TEXTO_VINCULO_SOLO_CONSULTA).toBe(
+      "Esta es tu caja y la fondea otra: aquí solo ves de dónde se fondea. El vínculo lo cambia quien te fondea la caja.",
+    );
   });
 });
 

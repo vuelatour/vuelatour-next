@@ -14859,8 +14859,9 @@ que la diferencia se metía a mano en una reposición.
 Pedido de la caja madre tras usar el aumento de fondo: «¿se pudiera hacer el
 aumento de fondo desde mi perfil nada más? Que yo aquí les coloque su aumento
 de fondo directo… que en su perfil de caja no puedan ellos mover, solo que
-vean su fondo y sus totales, pero desde el mío mover nada más». Sin cambio en
-el API (usa `POST fondos/:id/monto` del 0.0.162).
+vean su fondo y sus totales, pero desde el mío mover nada más». La primera
+entrega fue sin cambio en el API (usa `POST fondos/:id/monto` del 0.0.162);
+la regla de solo consulta pasó al API ese mismo día (0.0.164, abajo).
 
 - **«Cambiar fondo» en cada fila de «Por colaborador»**
   (`resumen-madre-card.tsx`, prop `cambiarFondos`): bajo el «Fondo asignado»
@@ -14889,16 +14890,33 @@ el API (usa `POST fondos/:id/monto` del 0.0.162).
   y «Editar». Sin rol (`/me` no contestó) los controles siguen, como antes:
   decide el API. La usan el detalle (`controlesDeCaja`) y la lista
   (`fondos-table.tsx`, props `meId` y `rol`).
-- **Es regla de PANTALLA, no del API**: Administración y Facturación siguen
-  pasando el `@Roles` de las rutas de caja chica también en su propia caja.
-  Quedó así a propósito, a la espera de que el cliente confirme la regla
-  exacta (¿solo la propia?, ¿solo la dueña de la caja madre mueve las de sus
-  colaboradores?). Cuando se confirme, el candado va al API y este helper pasa
-  a leer lo que el API mande. Al 28-dic-2026, de las cajas fondeadas por la
-  caja madre solo dos son de personal de oficina; las de pilotos ya eran de
-  solo consulta (la app no mueve la caja y el API rechaza su rol).
+- **LA REGLA ES DEL API desde el 0.0.164** (invariante 157 del API; Dirección
+  la confirmó el mismo 28-dic-2026: «sí, mete la regla también»). Toda
+  escritura sobre la caja propia fondeada por otra responde **403
+  `CAJA_PROPIA_SOLO_CONSULTA`** (editar el fondo, cambiar el monto, cerrar,
+  reabrir, «Abrir fondo» sobre la cerrada, registrar/corregir/eliminar
+  movimientos y cambiar el vínculo) y el fondo trae el ADITIVO
+  **`caja_propia_solo_consulta`** (en `GET fondos/:id` y en cada fila de
+  `GET fondos`), calculado para quien pregunta. `esCajaPropiaSoloConsulta`
+  **lee esa llave** cuando es booleana (también con `/me` caído: el API ya
+  sabe quién pregunta) y solo sin ella (API previo) usa la regla local de
+  respaldo. Página y lista pasan el fondo entero, así que no cambió su
+  cableado. La veda es por la caja PROPIA: otra persona de gestión (no solo
+  la dueña de la caja madre) sigue moviendo la de los demás.
+- **Usuarios → «Caja chica: fondear desde…»** (`caja-vinculo-dialog.tsx`):
+  sobre la caja propia en solo consulta no hay selector ni «Guardar vínculo»
+  (respondería 403): `VinculoSoloConsulta` dice «Se fondea desde: <caja
+  madre>» y `TEXTO_VINCULO_SOLO_CONSULTA`, con un solo botón «Cerrar». Lo
+  decide `solo_consulta` de `getCajaVinculoAction` (=
+  `caja_propia_solo_consulta === true` de la fila del API; API previo ⇒
+  false y el diálogo queda como antes, con el 403 en el toast si llegara).
 - Pruebas: `caja-chica/__tests__/cambiar-fondo-desde-madre.test.tsx` (control
   por fila, etiqueta del botón, historial sin menú y cableado de página y
   lista), `lib/admin/__tests__/caja-chica-fondo.test.ts` («la caja propia que
-  fondea otra caja») y `caja-chica-madre.test.ts` (`cambiaFondo`). No se vio
-  en navegador ni con sesión real.
+  fondea otra caja», «la regla es del API» y «Usuarios: el vínculo…»),
+  `users/__tests__/caja-vinculo-solo-consulta.test.tsx` y
+  `caja-chica-madre.test.ts` (`cambiaFondo`). En las pruebas, nombres
+  genéricos («Encargada de caja», «Persona de oficina»). No se vio en
+  navegador ni con sesión real.
+- **Orden de deploy: API 0.0.164 antes que el panel** (con el panel nuevo y
+  el API previo todo queda como el 28-dic por la mañana: regla de pantalla).

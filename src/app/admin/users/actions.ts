@@ -204,6 +204,12 @@ export interface CajaVinculoInfo {
     id: string;
     moneda: string;
     fondo_origen_id: string | null;
+    /**
+     * Lo que decidió el API (0.0.164, invariante 157) para quien pregunta:
+     * true = es SU caja y la fondea otra ⇒ el vínculo no lo cambia esa
+     * persona (el PATCH respondería 403). Con un API previo va en false.
+     */
+    solo_consulta: boolean;
   } | null;
   /** Cajas activas que pueden ser madre (con su dueño y moneda). */
   opciones: { fondoId: string; nombre: string; moneda: string }[];
@@ -220,6 +226,7 @@ export async function getCajaVinculoAction(
         usuario_id: string;
         moneda: string;
         fondo_origen_id?: string | null;
+        caja_propia_solo_consulta?: boolean;
         usuario?: { nombre?: string } | null;
       }>;
     }>("/v1/caja-chica/fondos?activo=true&limit=200");
@@ -233,6 +240,7 @@ export async function getCajaVinculoAction(
               id: propio.id,
               moneda: propio.moneda,
               fondo_origen_id: propio.fondo_origen_id ?? null,
+              solo_consulta: propio.caja_propia_solo_consulta === true,
             }
           : null,
         opciones: fondos

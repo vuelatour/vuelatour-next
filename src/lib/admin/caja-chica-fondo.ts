@@ -51,6 +51,14 @@ export function puedeGestionarCaja(rol: string | null | undefined): boolean {
 // (0) La caja propia que fondea otra caja: solo consulta
 // =============================================================================
 
+/** Lo que se mira de un fondo para saber si quien lo abre solo lo consulta. */
+export interface FondoParaSoloConsulta {
+  usuario_id?: string | null;
+  fondo_origen_id?: string | null;
+  /** Lo que decidió el API para quien pregunta; ausente = API previo. */
+  caja_propia_solo_consulta?: boolean | null;
+}
+
 /**
  * CAJA PROPIA FONDEADA POR OTRA = SOLO CONSULTA (28-dic-2026, pedido de la
  * caja madre: «que en su perfil de caja no puedan ellos mover, solo que vean
@@ -60,15 +68,20 @@ export function puedeGestionarCaja(rol: string | null | undefined): boolean {
  * gestión). Dirección no tiene esta veda. Una caja sin madre (la caja madre
  * misma, las de Dirección) no cambia.
  *
- * Es regla de PANTALLA: el API todavía acepta esas rutas a Administración y
- * Facturación. Si el cliente la confirma, se repite en el API y este helper
- * pasa a leer lo que el API mande.
+ * LA REGLA ES DEL API desde el 0.0.164 (invariante 157 del API, confirmada
+ * por Dirección el 28-dic-2026): toda escritura sobre esa caja responde 403
+ * `CAJA_PROPIA_SOLO_CONSULTA` y el fondo trae `caja_propia_solo_consulta`
+ * calculado para quien pregunta. Aquí se LEE esa respuesta; la regla local
+ * (dueño + `fondo_origen_id` + no Dirección) queda solo de respaldo para un
+ * API previo que no mande la llave.
  */
 export function esCajaPropiaSoloConsulta(o: {
   meId: string | null | undefined;
   rol: string | null | undefined;
-  fondo: { usuario_id?: string | null; fondo_origen_id?: string | null };
+  fondo: FondoParaSoloConsulta;
 }): boolean {
+  const delApi = o.fondo.caja_propia_solo_consulta;
+  if (typeof delApi === "boolean") return delApi;
   if (!o.meId || !o.fondo.usuario_id) return false;
   if (esDireccion(o.rol)) return false;
   return o.fondo.usuario_id === o.meId && o.fondo.fondo_origen_id != null;
@@ -84,7 +97,7 @@ export function esCajaPropiaSoloConsulta(o: {
 export function muestraControlesDeCaja(o: {
   meId: string | null | undefined;
   rol: string | null | undefined;
-  fondo: { usuario_id?: string | null; fondo_origen_id?: string | null };
+  fondo: FondoParaSoloConsulta;
 }): boolean {
   if (esCajaPropiaSoloConsulta(o)) return false;
   return o.rol == null || puedeGestionarCaja(o.rol);
@@ -94,6 +107,25 @@ export const TEXTO_CAJA_PROPIA_SOLO_CONSULTA =
   "Esta es tu caja: aquí consultas tu fondo, tus gastos y tus totales. Las reposiciones, los aumentos de fondo y las correcciones los registra quien te fondea la caja.";
 export const TEXTO_MOVIMIENTO_SOLO_CONSULTA =
   "Este movimiento lo corrige quien te fondea la caja.";
+/** Usuarios → «Caja chica: fondear desde…» sobre la caja propia fondeada por otra. */
+export const TEXTO_VINCULO_SOLO_CONSULTA =
+  "Esta es tu caja y la fondea otra: aquí solo ves de dónde se fondea. El vínculo lo cambia quien te fondea la caja.";
+export const ETIQUETA_SE_FONDEA_DESDE = "Se fondea desde";
+export const TEXTO_MADRE_SIN_NOMBRE = "otra caja";
+
+/**
+ * Nombre de la caja madre para el diálogo del vínculo en solo consulta: el de
+ * la opción que coincide con `fondo_origen_id`; si no está entre las cajas
+ * abiertas que se leyeron, «otra caja» (no se inventa un nombre).
+ */
+export function nombreCajaMadre(
+  fondoOrigenId: string | null | undefined,
+  opciones: ReadonlyArray<{ fondoId: string; nombre: string }>,
+): string {
+  const madre = fondoOrigenId ? opciones.find((o) => o.fondoId === fondoOrigenId) : null;
+  const nombre = madre?.nombre?.trim();
+  return nombre && nombre !== "—" ? nombre : TEXTO_MADRE_SIN_NOMBRE;
+}
 
 // =============================================================================
 // (1) Cerrar caja

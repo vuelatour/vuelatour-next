@@ -18,9 +18,42 @@ import {
   setCajaOrigenAction,
   type CajaVinculoInfo,
 } from "@/app/admin/users/actions";
+import {
+  ETIQUETA_SE_FONDEA_DESDE,
+  TEXTO_VINCULO_SOLO_CONSULTA,
+  nombreCajaMadre,
+} from "@/lib/admin/caja-chica-fondo";
 import type { User } from "@/types/users";
 
 const SIN_VINCULO = "__ninguna__";
+
+/**
+ * La caja PROPIA fondeada por otra, vista desde Usuarios (28-dic-2026, API
+ * 0.0.164): se dice de dónde se fondea y quién cambia el vínculo, sin
+ * selector ni botón de guardar (el API respondería 403).
+ */
+export function VinculoSoloConsulta({
+  fondoOrigenId,
+  opciones,
+}: {
+  fondoOrigenId: string | null;
+  opciones: ReadonlyArray<{ fondoId: string; nombre: string }>;
+}) {
+  return (
+    <div className="space-y-3 text-sm" data-vinculo-solo-consulta="">
+      <p>
+        <span className="text-muted-foreground">{ETIQUETA_SE_FONDEA_DESDE}: </span>
+        <span className="font-medium">{nombreCajaMadre(fondoOrigenId, opciones)}</span>
+      </p>
+      <p
+        role="status"
+        className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-muted-foreground"
+      >
+        {TEXTO_VINCULO_SOLO_CONSULTA}
+      </p>
+    </div>
+  );
+}
 
 /**
  * Vincular la caja chica del usuario con su caja MADRE (pedido de tesorería,
@@ -69,6 +102,10 @@ export function CajaVinculoDialog({
   };
 
   const fondo = info?.fondo ?? null;
+  // Caja PROPIA fondeada por otra (28-dic-2026, API 0.0.164): quien la abre
+  // solo la consulta; el vínculo lo cambia quien se la fondea. Lo decide el
+  // API (`solo_consulta`): aquí no se ofrece un guardado que respondería 403.
+  const soloConsulta = fondo?.solo_consulta === true;
   // Solo cajas de la MISMA moneda pueden ser madre (el saldo es por moneda).
   const opciones = (info?.opciones ?? []).filter(
     (o) => !fondo || o.moneda === fondo.moneda,
@@ -121,6 +158,11 @@ export function CajaVinculoDialog({
             Tesorería → Caja chica → Abrir fondo, y regresa aquí para
             vincularlo.
           </p>
+        ) : soloConsulta ? (
+          <VinculoSoloConsulta
+            fondoOrigenId={fondo.fondo_origen_id}
+            opciones={info?.opciones ?? []}
+          />
         ) : (
           <div className="space-y-4">
             <Field label="Se fondea desde">
@@ -164,11 +206,13 @@ export function CajaVinculoDialog({
             onClick={() => cerrar(false)}
             disabled={pending}
           >
-            Cancelar
+            {soloConsulta ? "Cerrar" : "Cancelar"}
           </Button>
-          <Button onClick={guardar} disabled={pending || !puedeGuardar}>
-            {pending ? "Guardando…" : "Guardar vínculo"}
-          </Button>
+          {!soloConsulta && (
+            <Button onClick={guardar} disabled={pending || !puedeGuardar}>
+              {pending ? "Guardando…" : "Guardar vínculo"}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
