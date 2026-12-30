@@ -9,6 +9,7 @@ import {
   esRechazoPorApodo,
   normalizarApodo,
 } from "@/lib/admin/usuario-apodo";
+import { motivoSoloConsulta, type MotivoSoloConsulta } from "@/lib/admin/caja-chica-fondo";
 import { soloCamposEnviados } from "@/lib/admin/pilotos-edicion";
 import { SocioRapidoSchema, UserFormSchema, UserInviteSchema } from "./schema";
 import type { User } from "@/types/users";
@@ -205,11 +206,15 @@ export interface CajaVinculoInfo {
     moneda: string;
     fondo_origen_id: string | null;
     /**
-     * Lo que decidió el API (0.0.164, invariante 157) para quien pregunta:
-     * true = es SU caja y la fondea otra ⇒ el vínculo no lo cambia esa
-     * persona (el PATCH respondería 403). Con un API previo va en false.
+     * Lo que decidió el API para quien pregunta: true = el vínculo de esta
+     * caja no lo cambia esa persona (el PATCH respondería 403). Es SU caja y
+     * la fondea otra (0.0.164, invariante 157), o es de otra persona y no es
+     * quien la fondea ni Dirección (0.0.165, invariante 158). Con un API
+     * previo va en false.
      */
     solo_consulta: boolean;
+    /** De quién es la caja en solo consulta (elige el texto); null = se puede cambiar. */
+    motivo_consulta: MotivoSoloConsulta | null;
   } | null;
   /** Cajas activas que pueden ser madre (con su dueño y moneda). */
   opciones: { fondoId: string; nombre: string; moneda: string }[];
@@ -227,11 +232,17 @@ export async function getCajaVinculoAction(
         moneda: string;
         fondo_origen_id?: string | null;
         caja_propia_solo_consulta?: boolean;
+        caja_solo_consulta?: boolean;
         usuario?: { nombre?: string } | null;
       }>;
     }>("/v1/caja-chica/fondos?activo=true&limit=200");
     const fondos = res.data ?? [];
     const propio = fondos.find((f) => f.usuario_id === usuarioId) ?? null;
+    // Lo decide el API para quien pregunta; aquí solo se lee (sin las llaves,
+    // API previo ⇒ null y el diálogo queda como antes).
+    const motivoConsulta = propio
+      ? motivoSoloConsulta({ meId: null, rol: null, fondo: propio })
+      : null;
     return {
       ok: true,
       data: {
@@ -240,7 +251,8 @@ export async function getCajaVinculoAction(
               id: propio.id,
               moneda: propio.moneda,
               fondo_origen_id: propio.fondo_origen_id ?? null,
-              solo_consulta: propio.caja_propia_solo_consulta === true,
+              solo_consulta: motivoConsulta != null,
+              motivo_consulta: motivoConsulta,
             }
           : null,
         opciones: fondos

@@ -20,24 +20,30 @@ import {
 } from "@/app/admin/users/actions";
 import {
   ETIQUETA_SE_FONDEA_DESDE,
-  TEXTO_VINCULO_SOLO_CONSULTA,
   nombreCajaMadre,
+  textoVinculoSoloConsulta,
+  type MotivoSoloConsulta,
 } from "@/lib/admin/caja-chica-fondo";
 import type { User } from "@/types/users";
 
 const SIN_VINCULO = "__ninguna__";
 
 /**
- * La caja PROPIA fondeada por otra, vista desde Usuarios (28-dic-2026, API
- * 0.0.164): se dice de dónde se fondea y quién cambia el vínculo, sin
- * selector ni botón de guardar (el API respondería 403).
+ * Una caja fondeada por otra que quien mira NO mueve, vista desde Usuarios:
+ * la suya (28-dic-2026, API 0.0.164) o la de otra persona cuando no es quien
+ * la fondea ni Dirección (30-dic-2026, API 0.0.165). Se dice de dónde se
+ * fondea y quién cambia el vínculo, sin selector ni botón de guardar (el API
+ * respondería 403).
  */
 export function VinculoSoloConsulta({
   fondoOrigenId,
   opciones,
+  motivo,
 }: {
   fondoOrigenId: string | null;
   opciones: ReadonlyArray<{ fondoId: string; nombre: string }>;
+  /** De quién es la caja: elige el texto. Sin él, el de la caja propia. */
+  motivo?: MotivoSoloConsulta | null;
 }) {
   return (
     <div className="space-y-3 text-sm" data-vinculo-solo-consulta="">
@@ -49,7 +55,7 @@ export function VinculoSoloConsulta({
         role="status"
         className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-muted-foreground"
       >
-        {TEXTO_VINCULO_SOLO_CONSULTA}
+        {textoVinculoSoloConsulta(motivo)}
       </p>
     </div>
   );
@@ -102,9 +108,10 @@ export function CajaVinculoDialog({
   };
 
   const fondo = info?.fondo ?? null;
-  // Caja PROPIA fondeada por otra (28-dic-2026, API 0.0.164): quien la abre
-  // solo la consulta; el vínculo lo cambia quien se la fondea. Lo decide el
-  // API (`solo_consulta`): aquí no se ofrece un guardado que respondería 403.
+  // Caja fondeada por otra que quien mira no mueve (la suya, 28-dic-2026; o
+  // la de otra persona si no es quien la fondea ni Dirección, 30-dic-2026):
+  // solo se consulta. Lo decide el API (`solo_consulta`): aquí no se ofrece
+  // un guardado que respondería 403.
   const soloConsulta = fondo?.solo_consulta === true;
   // Solo cajas de la MISMA moneda pueden ser madre (el saldo es por moneda).
   const opciones = (info?.opciones ?? []).filter(
@@ -162,6 +169,7 @@ export function CajaVinculoDialog({
           <VinculoSoloConsulta
             fondoOrigenId={fondo.fondo_origen_id}
             opciones={info?.opciones ?? []}
+            motivo={fondo.motivo_consulta}
           />
         ) : (
           <div className="space-y-4">

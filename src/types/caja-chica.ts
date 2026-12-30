@@ -50,6 +50,14 @@ export interface CajaFondo {
    * `CAJA_PROPIA_SOLO_CONSULTA`). Ausente = API previo.
    */
   caja_propia_solo_consulta?: boolean;
+  /**
+   * ADITIVO (30-dic-2026, API 0.0.165, invariante 158 del API): ¿quien
+   * pregunta NO mueve esta caja? Su caja propia fondeada por otra, o una
+   * caja que fondea otra persona (la mueven quien la fondea y Dirección; al
+   * resto el API le responde 403 `CAJA_FONDEADA_SOLO_CONSULTA`). Ausente =
+   * API previo o lectura caída.
+   */
+  caja_solo_consulta?: boolean;
 }
 
 export interface CajaMovimiento {
@@ -159,6 +167,12 @@ export interface CajaFondeada {
   es_acumulada?: boolean;
   saldo_libro?: number;
   gastos_pendientes?: ConteoMontoCaja;
+  /**
+   * ADITIVO (30-dic-2026, API 0.0.165): ¿quien pregunta NO mueve esta caja
+   * (no es quien la fondea ni Dirección)? Con true no se le ofrece «Cambiar
+   * fondo» ni reponerle desde la caja madre. Ausente = API previo.
+   */
+  caja_solo_consulta?: boolean;
 }
 
 /** «N movimientos por $X» (X positivo), tal como lo manda el API. */

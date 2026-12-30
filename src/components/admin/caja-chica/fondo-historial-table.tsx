@@ -89,6 +89,7 @@ export function FondoHistorialTable({
   puedeDescargarExcel = false,
   cajaCerrada = false,
   soloConsulta = false,
+  textoSoloConsulta = TEXTO_MOVIMIENTO_SOLO_CONSULTA,
 }: {
   movimientos: MovimientoFondoRow[];
   aircraft: AvionCatalogoGasto[];
@@ -107,6 +108,9 @@ export function FondoHistorialTable({
    *  otra, o un rol sin gestión): sus movimientos se ven sin menú. Los
    *  GASTOS conservan el suyo (son del módulo de Gastos). */
   soloConsulta?: boolean;
+  /** Por qué no hay menú, para el lector de pantalla: cambia cuando la caja
+   *  es de otra persona (`textoMovimientoSoloConsulta`, 30-dic-2026). */
+  textoSoloConsulta?: string;
 }) {
   // Editar/eliminar el gasto sin salir de caja chica; al cambiar el medio de
   // pago (p.ej. era tarjeta), el movimiento desaparece del fondo solo.
@@ -131,7 +135,7 @@ export function FondoHistorialTable({
       ) : cajaCerrada ? (
         <span className="sr-only">{TEXTO_CAJA_CERRADA_SIN_MOVIMIENTOS}</span>
       ) : soloConsulta ? (
-        <span className="sr-only">{TEXTO_MOVIMIENTO_SOLO_CONSULTA}</span>
+        <span className="sr-only">{textoSoloConsulta}</span>
       ) : (
         <MovimientoActions
           movimiento={m.movimiento}

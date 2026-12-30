@@ -57,6 +57,11 @@ export interface FondoParaSoloConsulta {
   fondo_origen_id?: string | null;
   /** Lo que decidió el API para quien pregunta; ausente = API previo. */
   caja_propia_solo_consulta?: boolean | null;
+  /**
+   * Lo que decidió el API (0.0.165) para quien pregunta: NO mueve esta caja,
+   * sea suya o de otra persona. Ausente = API previo.
+   */
+  caja_solo_consulta?: boolean | null;
 }
 
 /**
@@ -87,19 +92,52 @@ export function esCajaPropiaSoloConsulta(o: {
   return o.fondo.usuario_id === o.meId && o.fondo.fondo_origen_id != null;
 }
 
+/** Por qué quien mira solo consulta la caja: es la suya, o es de otra persona. */
+export type MotivoSoloConsulta = "propia" | "ajena";
+
+/**
+ * UNA CAJA FONDEADA POR OTRA SOLO LA MUEVEN QUIEN LA FONDEA Y DIRECCIÓN
+ * (30-dic-2026, decisión de Dirección: «restringe para que solo la caja
+ * madre y dirección muevan»). LA REGLA ES DEL API (0.0.165, invariante 158
+ * del API): toda escritura de otra persona responde 403
+ * `CAJA_FONDEADA_SOLO_CONSULTA` y el fondo trae `caja_solo_consulta` calculado
+ * para quien pregunta (true también en su caja propia fondeada por otra).
+ * Aquí solo se LEE: el panel no sabe quién es el dueño de la caja madre.
+ * Sin la llave (API previo) queda la regla de la caja propia.
+ *
+ * Devuelve el motivo para elegir el texto, o null si la mueve.
+ */
+export function motivoSoloConsulta(o: {
+  meId: string | null | undefined;
+  rol: string | null | undefined;
+  fondo: FondoParaSoloConsulta;
+}): MotivoSoloConsulta | null {
+  if (esCajaPropiaSoloConsulta(o)) return "propia";
+  return o.fondo.caja_solo_consulta === true ? "ajena" : null;
+}
+
+/** ¿Quien mira solo consulta esta caja (suya o de otra persona)? */
+export function esCajaSoloConsulta(o: {
+  meId: string | null | undefined;
+  rol: string | null | undefined;
+  fondo: FondoParaSoloConsulta;
+}): boolean {
+  return motivoSoloConsulta(o) != null;
+}
+
 /**
  * ¿Se pintan los controles que MUEVEN la caja («Registrar movimiento»,
  * «Editar» del fondo, menús de sus movimientos)? Solo a quien el API se lo
- * acepta (`puedeGestionarCaja`) y nunca en la caja propia de solo consulta.
- * Sin rol (`/me` no contestó) se siguen ofreciendo, como hasta hoy: decide
- * el API.
+ * acepta (`puedeGestionarCaja`) y nunca en una caja de solo consulta (la
+ * propia fondeada por otra, o la que fondea otra persona). Sin rol (`/me` no
+ * contestó) se siguen ofreciendo, como hasta hoy: decide el API.
  */
 export function muestraControlesDeCaja(o: {
   meId: string | null | undefined;
   rol: string | null | undefined;
   fondo: FondoParaSoloConsulta;
 }): boolean {
-  if (esCajaPropiaSoloConsulta(o)) return false;
+  if (esCajaSoloConsulta(o)) return false;
   return o.rol == null || puedeGestionarCaja(o.rol);
 }
 
@@ -110,6 +148,26 @@ export const TEXTO_MOVIMIENTO_SOLO_CONSULTA =
 /** Usuarios → «Caja chica: fondear desde…» sobre la caja propia fondeada por otra. */
 export const TEXTO_VINCULO_SOLO_CONSULTA =
   "Esta es tu caja y la fondea otra: aquí solo ves de dónde se fondea. El vínculo lo cambia quien te fondea la caja.";
+/** La caja de OTRA persona, fondeada por una caja que no es de quien mira. */
+export const TEXTO_CAJA_AJENA_SOLO_CONSULTA =
+  "Esta caja la fondea otra caja: aquí solo la consultas. Las reposiciones, los cambios de fondo y las correcciones los registran quien la fondea y Dirección.";
+export const TEXTO_MOVIMIENTO_AJENA_SOLO_CONSULTA =
+  "Este movimiento lo corrigen quien fondea esta caja y Dirección.";
+export const TEXTO_VINCULO_AJENA_SOLO_CONSULTA =
+  "A esta caja la fondea otra: aquí solo ves de dónde se fondea. El vínculo lo cambian quien la fondea y Dirección.";
+
+/** Banda de la caja en solo consulta, según de quién es. */
+export function textoCajaSoloConsulta(motivo: MotivoSoloConsulta): string {
+  return motivo === "propia" ? TEXTO_CAJA_PROPIA_SOLO_CONSULTA : TEXTO_CAJA_AJENA_SOLO_CONSULTA;
+}
+/** Texto (lector de pantalla) del movimiento sin menú, según de quién es la caja. */
+export function textoMovimientoSoloConsulta(motivo: MotivoSoloConsulta | null | undefined): string {
+  return motivo === "ajena" ? TEXTO_MOVIMIENTO_AJENA_SOLO_CONSULTA : TEXTO_MOVIMIENTO_SOLO_CONSULTA;
+}
+/** Usuarios → vínculo en solo consulta, según de quién es la caja. */
+export function textoVinculoSoloConsulta(motivo: MotivoSoloConsulta | null | undefined): string {
+  return motivo === "ajena" ? TEXTO_VINCULO_AJENA_SOLO_CONSULTA : TEXTO_VINCULO_SOLO_CONSULTA;
+}
 export const ETIQUETA_SE_FONDEA_DESDE = "Se fondea desde";
 export const TEXTO_MADRE_SIN_NOMBRE = "otra caja";
 

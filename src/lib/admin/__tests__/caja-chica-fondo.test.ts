@@ -18,11 +18,14 @@ import {
   OPCION_NO_DEVOLVIO,
   OPCION_NO_ENTREGA,
   OPCION_SI_DEVOLVIO,
+  TEXTO_CAJA_AJENA_SOLO_CONSULTA,
   TEXTO_CAJA_PROPIA_SOLO_CONSULTA,
   TEXTO_MADRE_SIN_NOMBRE,
   TEXTO_MENU_CORREGIR,
   TEXTO_MENU_CORREGIR_DE_FONDO,
+  TEXTO_MOVIMIENTO_AJENA_SOLO_CONSULTA,
   TEXTO_MOVIMIENTO_SOLO_CONSULTA,
+  TEXTO_VINCULO_AJENA_SOLO_CONSULTA,
   TEXTO_VINCULO_SOLO_CONSULTA,
   avisoCajaAbiertaAlDarDeBaja,
   cajaAbiertaDe,
@@ -32,9 +35,14 @@ import {
   cuerpoCambioMonto,
   cuerpoCierre,
   esCajaPropiaSoloConsulta,
+  esCajaSoloConsulta,
   esCambioDeFondo,
   estaDadoDeBaja,
+  motivoSoloConsulta,
   muestraControlesDeCaja,
+  textoCajaSoloConsulta,
+  textoMovimientoSoloConsulta,
+  textoVinculoSoloConsulta,
   nombreCajaMadre,
   etiquetaDeEntrada,
   explicacionEfectivo,
@@ -199,6 +207,77 @@ describe("la regla es del API (0.0.164): el panel lee `caja_propia_solo_consulta
     ).toBe(true);
     expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "DIRECCION", fondo: mia })).toBe(false);
     expect(esCajaPropiaSoloConsulta({ meId: YO, rol: "ADMIN", fondo: deOtro })).toBe(false);
+  });
+});
+
+describe("una caja fondeada por otra solo la mueven quien la fondea y Dirección (API 0.0.165): el panel lee `caja_solo_consulta`", () => {
+  const YO = "u-oficina";
+  const MADRE = "f-madre";
+  const mia = { usuario_id: YO, fondo_origen_id: MADRE };
+  const deOtro = { usuario_id: "u-piloto", fondo_origen_id: MADRE };
+
+  it("la caja de otra persona que el API marca en solo consulta: sin controles, y se sabe que no es la propia", () => {
+    const fila = { ...deOtro, caja_propia_solo_consulta: false, caja_solo_consulta: true };
+    for (const rol of ["ADMIN", "FACTURACION"]) {
+      const quien = { meId: YO, rol, fondo: fila };
+      expect(esCajaPropiaSoloConsulta(quien)).toBe(false);
+      expect(motivoSoloConsulta(quien)).toBe("ajena");
+      expect(esCajaSoloConsulta(quien)).toBe(true);
+      expect(muestraControlesDeCaja(quien)).toBe(false);
+    }
+  });
+
+  it("quien la fondea y Dirección reciben false: la mueven como siempre", () => {
+    const fila = { ...deOtro, caja_propia_solo_consulta: false, caja_solo_consulta: false };
+    for (const rol of ["ADMIN", "DIRECCION"]) {
+      const quien = { meId: YO, rol, fondo: fila };
+      expect(motivoSoloConsulta(quien)).toBeNull();
+      expect(esCajaSoloConsulta(quien)).toBe(false);
+      expect(muestraControlesDeCaja(quien)).toBe(true);
+    }
+  });
+
+  it("la caja propia fondeada por otra sigue siendo «propia» (las dos llaves en true)", () => {
+    const fila = { ...mia, caja_propia_solo_consulta: true, caja_solo_consulta: true };
+    const quien = { meId: YO, rol: "ADMIN", fondo: fila };
+    expect(motivoSoloConsulta(quien)).toBe("propia");
+    expect(muestraControlesDeCaja(quien)).toBe(false);
+  });
+
+  it("con la respuesta del API no hace falta saber quién mira (`/me` caído)", () => {
+    const fila = { ...deOtro, caja_propia_solo_consulta: false, caja_solo_consulta: true };
+    expect(motivoSoloConsulta({ meId: null, rol: null, fondo: fila })).toBe("ajena");
+    expect(muestraControlesDeCaja({ meId: null, rol: null, fondo: fila })).toBe(false);
+  });
+
+  it("API previo (sin la llave, o null): el panel NO adivina quién fondea; queda la regla de la caja propia", () => {
+    for (const fondo of [deOtro, { ...deOtro, caja_solo_consulta: null }, { ...deOtro, caja_propia_solo_consulta: false }]) {
+      const quien = { meId: YO, rol: "ADMIN", fondo };
+      expect(motivoSoloConsulta(quien)).toBeNull();
+      expect(muestraControlesDeCaja(quien)).toBe(true);
+    }
+    expect(motivoSoloConsulta({ meId: YO, rol: "ADMIN", fondo: mia })).toBe("propia");
+  });
+
+  it("los textos dicen quién sí la mueve, según de quién es la caja", () => {
+    expect(TEXTO_CAJA_AJENA_SOLO_CONSULTA).toBe(
+      "Esta caja la fondea otra caja: aquí solo la consultas. Las reposiciones, los cambios de fondo y las correcciones los registran quien la fondea y Dirección.",
+    );
+    expect(textoCajaSoloConsulta("propia")).toBe(TEXTO_CAJA_PROPIA_SOLO_CONSULTA);
+    expect(textoCajaSoloConsulta("ajena")).toBe(TEXTO_CAJA_AJENA_SOLO_CONSULTA);
+    expect(TEXTO_MOVIMIENTO_AJENA_SOLO_CONSULTA).toBe(
+      "Este movimiento lo corrigen quien fondea esta caja y Dirección.",
+    );
+    expect(textoMovimientoSoloConsulta("ajena")).toBe(TEXTO_MOVIMIENTO_AJENA_SOLO_CONSULTA);
+    // Sin motivo (un rol que solo consulta cajas) queda el texto de siempre.
+    expect(textoMovimientoSoloConsulta("propia")).toBe(TEXTO_MOVIMIENTO_SOLO_CONSULTA);
+    expect(textoMovimientoSoloConsulta(null)).toBe(TEXTO_MOVIMIENTO_SOLO_CONSULTA);
+    expect(TEXTO_VINCULO_AJENA_SOLO_CONSULTA).toBe(
+      "A esta caja la fondea otra: aquí solo ves de dónde se fondea. El vínculo lo cambian quien la fondea y Dirección.",
+    );
+    expect(textoVinculoSoloConsulta("ajena")).toBe(TEXTO_VINCULO_AJENA_SOLO_CONSULTA);
+    expect(textoVinculoSoloConsulta("propia")).toBe(TEXTO_VINCULO_SOLO_CONSULTA);
+    expect(textoVinculoSoloConsulta(undefined)).toBe(TEXTO_VINCULO_SOLO_CONSULTA);
   });
 });
 

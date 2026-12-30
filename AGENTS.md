@@ -14901,8 +14901,9 @@ la regla de solo consulta pasó al API ese mismo día (0.0.164, abajo).
   **lee esa llave** cuando es booleana (también con `/me` caído: el API ya
   sabe quién pregunta) y solo sin ella (API previo) usa la regla local de
   respaldo. Página y lista pasan el fondo entero, así que no cambió su
-  cableado. La veda es por la caja PROPIA: otra persona de gestión (no solo
-  la dueña de la caja madre) sigue moviendo la de los demás.
+  cableado. Hasta el 0.0.164 la veda era solo por la caja PROPIA y otra
+  persona de gestión seguía moviendo la de los demás: eso lo cerró el 0.0.165
+  (sección siguiente).
 - **Usuarios → «Caja chica: fondear desde…»** (`caja-vinculo-dialog.tsx`):
   sobre la caja propia en solo consulta no hay selector ni «Guardar vínculo»
   (respondería 403): `VinculoSoloConsulta` dice «Se fondea desde: <caja
@@ -14920,3 +14921,59 @@ la regla de solo consulta pasó al API ese mismo día (0.0.164, abajo).
   navegador ni con sesión real.
 - **Orden de deploy: API 0.0.164 antes que el panel** (con el panel nuevo y
   el API previo todo queda como el 28-dic por la mañana: regla de pantalla).
+
+## Caja chica: una caja fondeada solo la mueven quien la fondea y Dirección (30-dic-2026, API 0.0.165)
+
+Decisión de Dirección del 30-dic-2026: «restringe para que solo la caja madre
+y dirección muevan». Una caja que fondea otra (`fondo_origen_id`) la mueve
+SOLO la persona dueña de la caja que la fondea y Dirección; el resto de
+Administración y Facturación solo la consulta. La regla es del API
+(invariante 158, 403 `CAJA_FONDEADA_SOLO_CONSULTA`); **el panel no decide
+quién fondea a quién: lee lo que el API manda.**
+
+- **Llave ADITIVA `caja_solo_consulta`** (`CajaFondo` y `CajaFondeada` de
+  `types/caja-chica.ts`): viene en `GET fondos/:id`, en cada fila de
+  `GET fondos` y en cada caja de `cajas_fondeadas` del detalle de una caja
+  madre, calculada para quien pregunta. Es `true` por CUALQUIERA de los dos
+  motivos (la caja propia fondeada, o la caja fondeada de otra persona que no
+  es de quien mira). `caja_propia_solo_consulta` conserva su significado.
+- **Fuente única `lib/admin/caja-chica-fondo.ts`**:
+  `motivoSoloConsulta({meId, rol, fondo})` → `"propia" | "ajena" | null`
+  (`"propia"` gana: sale de `esCajaPropiaSoloConsulta`, que sigue con su
+  respaldo local para un API previo; `"ajena"` SOLO con
+  `caja_solo_consulta === true`, sin respaldo local) y `esCajaSoloConsulta`.
+  `muestraControlesDeCaja` usa `esCajaSoloConsulta`, así que el detalle y la
+  lista (`fondos-table.tsx`) dejaron de pintar «Registrar movimiento»,
+  «Editar», «Cerrar caja…», «Reabrir caja» y el menú ⋯ sin tocar su cableado.
+- **Textos por motivo** (mismo archivo, nadie los redacta a mano):
+  `textoCajaSoloConsulta` (banda del detalle), `textoMovimientoSoloConsulta`
+  (historial, prop `textoSoloConsulta` de `fondo-historial-table.tsx`) y
+  `textoVinculoSoloConsulta` (Usuarios). Los de la caja ajena dicen quién sí
+  la mueve: «quien la fondea y Dirección».
+- **Detalle** (`caja-chica/[id]/page.tsx`): una sola variable
+  `motivoConsulta = motivoSoloConsulta(quienMira)` decide la banda, los
+  botones de cerrar/reabrir y el texto del historial.
+- **Desde la caja madre** (`lib/admin/caja-chica-madre.ts`): `cajasParaReponer`
+  deja fuera las cajas con `caja_solo_consulta === true` (quien mira la caja
+  madre sin ser su dueña no puede reponerlas: el API respondería 403) y
+  `cambiaFondo` es false para ellas (sin «Cambiar fondo» en «Por
+  colaborador»). La dueña de la caja madre y Dirección ven todo como antes.
+- **Usuarios → «Caja chica: fondear desde…»**: `getCajaVinculoAction` manda
+  `motivo_consulta` junto a `solo_consulta` y `VinculoSoloConsulta` pinta el
+  texto de ese motivo (cambiar o quitar el vínculo de una caja fondeada
+  también es «moverla» para el API).
+- **API previo (sin la llave)**: todo queda como el 28-dic (solo la caja
+  propia en consulta). Panel previo con el API nuevo: los controles se ven y
+  el 403 llega al toast con el mensaje del API, que nombra a quien sí la
+  mueve.
+- Una caja SIN caja que la fondee (la caja madre misma, una caja suelta) no
+  entra en la regla: la sigue moviendo cualquier persona de gestión. Decisión
+  pendiente de Dirección.
+- Pruebas: `lib/admin/__tests__/caja-chica-fondo.test.ts` («una caja fondeada
+  por otra solo la mueven quien la fondea y Dirección»),
+  `caja-chica-madre.test.ts` (reponer y «Cambiar fondo»),
+  `caja-chica/__tests__/cambiar-fondo-desde-madre.test.tsx` y
+  `cierre-y-fondo.test.tsx` (cableado con `motivoConsulta`) y
+  `users/__tests__/caja-vinculo-solo-consulta.test.tsx`. No se vio en
+  navegador ni con sesión real.
+- **Orden de deploy: API 0.0.165 antes que el panel.**

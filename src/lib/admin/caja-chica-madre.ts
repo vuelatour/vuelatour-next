@@ -112,7 +112,9 @@ export function hrefCajaChica(fondoId: string): string {
  * Las cajas a las que se puede reponer desde ESTE fondo, o `null` si el
  * diálogo debe quedar como siempre: API previo (sin la llave), lectura
  * caída (`null`), caja que no fondea a nadie (`[]`) o caja madre inactiva
- * (el API rechaza el espejo con 400 si la madre está cerrada).
+ * (el API rechaza el espejo con 400 si la madre está cerrada). Tampoco
+ * entran las cajas que quien pregunta solo consulta (`caja_solo_consulta` del
+ * API 0.0.165: no es quien las fondea ni Dirección; reponerles daría 403).
  */
 export function cajasParaReponer(fondo: {
   activo: boolean;
@@ -121,7 +123,9 @@ export function cajasParaReponer(fondo: {
   if (!fondo.activo) return null;
   const cajas = fondo.cajas_fondeadas;
   if (!Array.isArray(cajas)) return null;
-  const activas = cajas.filter((c) => c && c.activo !== false && esUuid(c.fondo_id));
+  const activas = cajas.filter(
+    (c) => c && c.activo !== false && c.caja_solo_consulta !== true && esUuid(c.fondo_id),
+  );
   return activas.length > 0 ? activas : null;
 }
 
@@ -492,7 +496,9 @@ export interface FilaColaboradorResumen {
   /**
    * El fondo de esta caja se puede cambiar desde la fila: es de fondo FIJO y
    * el API mandó su monto (sin la llave, API previo, no se ofrece: el diálogo
-   * no sabría cuánto tiene hoy y no preguntaría por la entrega).
+   * no sabría cuánto tiene hoy y no preguntaría por la entrega). Y quien
+   * pregunta la mueve (`caja_solo_consulta` del API 0.0.165 no es true): solo
+   * quien la fondea y Dirección.
    */
   cambiaFondo: boolean;
 }
@@ -534,7 +540,8 @@ export function filasColaboradoresResumen(fondo: {
           : "Ninguna",
         moneda: c.moneda,
         montoFondo: fondoAsignado != null && Number.isFinite(fondoAsignado) ? fondoAsignado : null,
-        cambiaFondo: c.es_acumulada !== true && c.monto_fondo !== undefined,
+        cambiaFondo:
+          c.es_acumulada !== true && c.monto_fondo !== undefined && c.caja_solo_consulta !== true,
       };
     });
 }

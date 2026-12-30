@@ -125,6 +125,19 @@ describe("reponer a una caja hija desde la madre", () => {
     expect(cajasParaReponer({ activo: true, cajas_fondeadas: dos })).toEqual(dos);
   });
 
+  it("no ofrece las cajas que quien pregunta solo consulta (API 0.0.165: no es quien las fondea ni Dirección)", () => {
+    const UNA = "6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c";
+    const OTRA = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
+    const mueve = caja({ fondo_id: UNA, nombre: "Piloto Ejemplo", caja_solo_consulta: false });
+    const soloConsulta = caja({ fondo_id: OTRA, nombre: "Persona de oficina", caja_solo_consulta: true });
+    expect(cajasParaReponer({ activo: true, cajas_fondeadas: [mueve, soloConsulta] })).toEqual([mueve]);
+    // Todas en solo consulta ⇒ el diálogo queda como siempre (sin selector).
+    expect(cajasParaReponer({ activo: true, cajas_fondeadas: [soloConsulta] })).toBeNull();
+    // Sin la llave (API previo) no se quita ninguna.
+    const previo = caja({ fondo_id: OTRA, nombre: "Persona de oficina" });
+    expect(cajasParaReponer({ activo: true, cajas_fondeadas: [previo] })).toEqual([previo]);
+  });
+
   it("la opción dice cuánto tiene por reponer (la cifra del API, sin recalcular) y su última reposición", () => {
     expect(opcionCajaFondeada(caja())).toEqual({
       value: GREGORIO,
@@ -386,5 +399,31 @@ describe("fondo consolidado de la caja madre", () => {
     expect(filas[3].montoFondo).toBeNull();
     expect(filasColaboradoresResumen({ cajas_fondeadas: null })).toEqual([]);
     expect(filasColaboradoresResumen({})).toEqual([]);
+  });
+
+  it("«Cambiar fondo» no se ofrece en la caja que quien pregunta solo consulta (API 0.0.165); la fila se sigue viendo", () => {
+    const base = {
+      monto_fondo: 3000,
+      es_acumulada: false,
+      saldo_libro: 3000,
+      gastos_pendientes: { n: 0, total: 0 },
+    };
+    const mueve = caja({
+      fondo_id: "8b9c0d1e-2f3a-4b4c-8d5e-6f7a8b9c0d1e",
+      nombre: "Piloto Ejemplo",
+      ...base,
+      caja_solo_consulta: false,
+    });
+    const soloConsulta = caja({
+      fondo_id: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+      nombre: "Persona de oficina",
+      ...base,
+      caja_solo_consulta: true,
+    });
+    const filas = filasColaboradoresResumen({ cajas_fondeadas: [mueve, soloConsulta] });
+    expect(filas.map((f) => [f.nombre, f.cambiaFondo, f.fondoAsignado])).toEqual([
+      ["Piloto Ejemplo", true, "$3,000.00"],
+      ["Persona de oficina", false, "$3,000.00"],
+    ]);
   });
 });

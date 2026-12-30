@@ -26,8 +26,10 @@ export function FondosTable({
   /** Quien puede cerrar una caja (espejo de GESTION del API). */
   puedeGestionar?: boolean;
   /** Quién mira (28-dic-2026): el menú ⋯ no sale a quien no mueve esa caja
-   *  (`muestraControlesDeCaja`: su propia caja fondeada por otra, o un rol
-   *  sin gestión). Sin rol se ofrece, como hasta hoy. */
+   *  (`muestraControlesDeCaja`: su propia caja fondeada por otra, la caja
+   *  fondeada de alguien más cuando no es quien la fondea ni Dirección
+   *  (30-dic-2026, lo dice el API), o un rol sin gestión). Sin rol se
+   *  ofrece, como hasta hoy. */
   meId?: string | null;
   rol?: string | null;
 }) {

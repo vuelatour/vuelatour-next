@@ -52,13 +52,14 @@ import { CerrarCajaButton } from "@/components/admin/caja-chica/cerrar-caja-dial
 import { ReabrirCajaButton } from "@/components/admin/caja-chica/reabrir-caja-button";
 import {
   TEXTO_CAJA_CERRADA_SIN_MOVIMIENTOS,
-  TEXTO_CAJA_PROPIA_SOLO_CONSULTA,
   TITULO_BAJA_CON_CAJA_ABIERTA,
-  esCajaPropiaSoloConsulta,
   esCambioDeFondo,
   estaDadoDeBaja,
   etiquetaDeEntrada,
+  motivoSoloConsulta,
   muestraControlesDeCaja,
+  textoCajaSoloConsulta,
+  textoMovimientoSoloConsulta,
   puedeGestionarCaja,
   textoCierre,
 } from "@/lib/admin/caja-chica-fondo";
@@ -141,8 +142,10 @@ export default async function CajaFondoPage({
   // «que en su perfil de caja no puedan ellos mover, solo que vean su fondo y
   // sus totales»): los controles solo a quien el API se los acepta, y nunca
   // al dueño de una caja que le fondea otra (la mueve quien la fondea).
+  // Desde el 30-dic-2026 (API 0.0.165) una caja fondeada por otra la mueven
+  // SOLO quien la fondea y Dirección: el resto de la oficina la consulta.
   const quienMira = { meId: me?.id, rol: me?.rol, fondo };
-  const soloConsultaPropia = esCajaPropiaSoloConsulta(quienMira);
+  const motivoConsulta = motivoSoloConsulta(quienMira);
   const controlesDeCaja = muestraControlesDeCaja(quienMira);
   // Caja CERRADA: se ve entera (historial, Excel) pero no admite movimientos.
   const cajaCerrada = !fondo.activo;
@@ -274,7 +277,7 @@ export default async function CajaFondoPage({
               cajasFondeadas={cajasFondeadas}
             />
           )}
-          {!cajaCerrada && puedeGestionar && !soloConsultaPropia && (
+          {!cajaCerrada && puedeGestionar && !motivoConsulta && (
             <CerrarCajaButton fondoId={fondo.id} persona={nombreDueno} moneda={fondo.moneda} />
           )}
         </div>
@@ -295,7 +298,7 @@ export default async function CajaFondoPage({
               {TEXTO_CAJA_CERRADA_SIN_MOVIMIENTOS}
             </p>
           </div>
-          {puedeGestionar && !soloConsultaPropia && (
+          {puedeGestionar && !motivoConsulta && (
             <ReabrirCajaButton
               fondoId={fondo.id}
               persona={nombreDueno}
@@ -308,14 +311,15 @@ export default async function CajaFondoPage({
         </div>
       )}
 
-      {/* Su propia caja, fondeada por otra: se ve entera pero no se mueve. */}
-      {soloConsultaPropia && (
+      {/* Caja fondeada por otra (la propia, o la de otra persona para quien no
+          la fondea): se ve entera pero no se mueve. */}
+      {motivoConsulta && (
         <p
           role="status"
           data-caja-solo-consulta=""
           className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
         >
-          {TEXTO_CAJA_PROPIA_SOLO_CONSULTA}
+          {textoCajaSoloConsulta(motivoConsulta)}
         </p>
       )}
 
@@ -520,6 +524,7 @@ export default async function CajaFondoPage({
               puedeDescargarExcel={puedeExcel}
               cajaCerrada={cajaCerrada}
               soloConsulta={!controlesDeCaja}
+              textoSoloConsulta={textoMovimientoSoloConsulta(motivoConsulta)}
             />
           )}
         </CardContent>

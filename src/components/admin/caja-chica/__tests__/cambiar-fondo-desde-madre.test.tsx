@@ -9,6 +9,11 @@
  * diálogo del monto del fondo, solo para quien gestiona y solo en cajas de
  * fondo fijo, (2) que quien no mueve la caja vea los movimientos sin menú y
  * (3) el cableado de la página y de la lista.
+ *
+ * 30-dic-2026 (API 0.0.165): una caja fondeada por otra solo la mueven quien
+ * la fondea y Dirección. El API lo dice por caja (`caja_solo_consulta`) y
+ * aquí se cuida que a quien solo la consulta no se le ofrezca «Cambiar
+ * fondo» y que el movimiento sin menú diga quién sí lo corrige.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -136,6 +141,30 @@ describe("caja madre · «Cambiar fondo» en cada fila de «Por colaborador»", 
     expect(html).not.toContain(">Editar</button>");
   });
 
+  it("a quien solo consulta una caja (no la fondea ni es Dirección) no se le ofrece «Cambiar fondo» en esa fila", () => {
+    const visto = {
+      moneda: "MXN" as const,
+      cajas_fondeadas: [
+        caja({ caja_solo_consulta: true }),
+        caja({ fondo_id: FIJA_2, usuario_id: "u-2", nombre: "Oficina Dos", monto_fondo: 1500, caja_solo_consulta: true }),
+      ],
+    };
+    const html = renderToStaticMarkup(<ResumenMadreCard fondo={visto} resumen={RESUMEN} cambiarFondos />);
+    expect(html).not.toContain('data-cambiar-fondo=""');
+    expect(html).not.toContain(madre.TEXTO_CAMBIAR_FONDO);
+    // Las filas se siguen viendo completas.
+    expect(html).toContain("Piloto Uno");
+    expect(html).toContain("$7,000.00");
+    // Quien las fondea (el API manda false) conserva el control en las dos.
+    const propio = {
+      moneda: "MXN" as const,
+      cajas_fondeadas: visto.cajas_fondeadas.map((c) => ({ ...c, caja_solo_consulta: false })),
+    };
+    expect(
+      cuantas(renderToStaticMarkup(<ResumenMadreCard fondo={propio} resumen={RESUMEN} cambiarFondos />), 'data-cambiar-fondo=""'),
+    ).toBe(2);
+  });
+
   it("es el MISMO diálogo del monto del fondo: la card no trae otro formulario", () => {
     const src = leer("../resumen-madre-card.tsx");
     expect(src).toContain('import { FondoMontoButton } from "./fondo-monto-button";');
@@ -192,7 +221,7 @@ const filaReposicion: MovimientoFondoRow = {
   repuestoA: null,
 };
 
-const historial = (props: { soloConsulta?: boolean; cajaCerrada?: boolean }) =>
+const historial = (props: { soloConsulta?: boolean; cajaCerrada?: boolean; textoSoloConsulta?: string }) =>
   renderToStaticMarkup(
     <FondoHistorialTable
       movimientos={[filaReposicion]}
@@ -219,6 +248,16 @@ describe("historial · quien no mueve la caja ve los movimientos sin menú", () 
     expect(html).toContain("$4,975.00");
   });
 
+  it("en la caja de otra persona dice quién sí lo corrige, sin «quien te fondea»", () => {
+    const html = historial({
+      soloConsulta: true,
+      textoSoloConsulta: fondoLib.textoMovimientoSoloConsulta("ajena"),
+    });
+    expect(html).not.toContain('data-menu="1"');
+    expect(html).toContain(fondoLib.TEXTO_MOVIMIENTO_AJENA_SOLO_CONSULTA);
+    expect(html).not.toContain(fondoLib.TEXTO_MOVIMIENTO_SOLO_CONSULTA);
+  });
+
   it("una caja cerrada sigue diciendo que está cerrada, no «solo consulta»", () => {
     const html = historial({ soloConsulta: true, cajaCerrada: true });
     expect(html).toContain(fondoLib.TEXTO_CAJA_CERRADA_SIN_MOVIMIENTOS);
@@ -231,9 +270,9 @@ describe("cableado · la página y la lista usan UNA sola regla", () => {
   const lista = leer("../../../../app/admin/caja-chica/page.tsx");
   const tabla = leer("../fondos-table.tsx");
 
-  it("la página decide con `esCajaPropiaSoloConsulta` y `muestraControlesDeCaja`, con quien mira y el fondo", () => {
+  it("la página decide con `motivoSoloConsulta` y `muestraControlesDeCaja`, con quien mira y el fondo", () => {
     expect(pagina).toContain("const quienMira = { meId: me?.id, rol: me?.rol, fondo };");
-    expect(pagina).toContain("const soloConsultaPropia = esCajaPropiaSoloConsulta(quienMira);");
+    expect(pagina).toContain("const motivoConsulta = motivoSoloConsulta(quienMira);");
     expect(pagina).toContain("const controlesDeCaja = muestraControlesDeCaja(quienMira);");
   });
 
@@ -242,13 +281,14 @@ describe("cableado · la página y la lista usan UNA sola regla", () => {
     expect(pagina).toContain("{!cajaCerrada && controlesDeCaja && (\n                <div className=\"mt-1\">\n                  <FondoMontoButton");
     expect(pagina).toContain("cambiarFondos={!cajaCerrada && controlesDeCaja}");
     expect(pagina).toContain("soloConsulta={!controlesDeCaja}");
+    expect(pagina).toContain("textoSoloConsulta={textoMovimientoSoloConsulta(motivoConsulta)}");
   });
 
-  it("cerrar y reabrir tampoco se ofrecen en la caja propia; y la pantalla lo dice", () => {
-    expect(pagina).toContain("{!cajaCerrada && puedeGestionar && !soloConsultaPropia && (\n            <CerrarCajaButton");
-    expect(pagina).toContain("{puedeGestionar && !soloConsultaPropia && (\n            <ReabrirCajaButton");
-    expect(pagina).toContain("{soloConsultaPropia && (");
-    expect(pagina).toContain("{TEXTO_CAJA_PROPIA_SOLO_CONSULTA}");
+  it("cerrar y reabrir tampoco se ofrecen en una caja de solo consulta (propia o de otra persona); y la pantalla lo dice", () => {
+    expect(pagina).toContain("{!cajaCerrada && puedeGestionar && !motivoConsulta && (\n            <CerrarCajaButton");
+    expect(pagina).toContain("{puedeGestionar && !motivoConsulta && (\n            <ReabrirCajaButton");
+    expect(pagina).toContain("{motivoConsulta && (");
+    expect(pagina).toContain("{textoCajaSoloConsulta(motivoConsulta)}");
   });
 
   it("la lista manda quién mira y el menú ⋯ de cada fila pasa por la misma regla", () => {

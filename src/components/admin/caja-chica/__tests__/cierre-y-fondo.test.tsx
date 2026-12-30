@@ -368,7 +368,7 @@ describe("cableado · nada destructivo sin vista previa ni respuesta", () => {
     // 28-dic-2026: además, solo para quien mueve esa caja (ver
     // `cambiar-fondo-desde-madre.test.tsx`).
     expect(src).toMatch(/\{!cajaCerrada && controlesDeCaja && \(\s*<MovimientoButton/);
-    expect(src).toMatch(/\{!cajaCerrada && puedeGestionar && !soloConsultaPropia && \(\s*<CerrarCajaButton/);
+    expect(src).toMatch(/\{!cajaCerrada && puedeGestionar && !motivoConsulta && \(\s*<CerrarCajaButton/);
     expect(src).toMatch(/<ReabrirCajaButton/);
     expect(src).toMatch(/cajaCerrada=\{cajaCerrada\}/);
     expect(src).toMatch(/sinEfectivo: esCambioDeFondo\(e\)/);

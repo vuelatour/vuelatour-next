@@ -13,6 +13,10 @@
  *  2. el CABLEADO (sobre el fuente; el efecto que carga los datos no corre en
  *     SSR): la action lee `caja_propia_solo_consulta` de la fila del API y el
  *     diálogo esconde selector y «Guardar vínculo» con esa respuesta.
+ *
+ * 30-dic-2026 (API 0.0.165, invariante 158 del API): lo mismo para la caja de
+ * OTRA persona cuando quien mira no es quien la fondea ni Dirección
+ * (`caja_solo_consulta` del API), con su propio texto.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -29,7 +33,9 @@ vi.mock("@/app/admin/users/actions", () => ({
 }));
 
 const { VinculoSoloConsulta } = await import("../caja-vinculo-dialog");
-const { TEXTO_VINCULO_SOLO_CONSULTA } = await import("@/lib/admin/caja-chica-fondo");
+const { TEXTO_VINCULO_AJENA_SOLO_CONSULTA, TEXTO_VINCULO_SOLO_CONSULTA } = await import(
+  "@/lib/admin/caja-chica-fondo"
+);
 
 const fuente = (rel: string) => readFileSync(path.resolve(__dirname, rel), "utf8");
 
@@ -58,18 +64,40 @@ describe("el bloque de solo consulta del vínculo", () => {
     expect(html).toContain("otra caja");
     expect(html).not.toContain("Encargada de caja");
   });
+
+  it("la caja de otra persona: dice que el vínculo lo cambian quien la fondea y Dirección, sin «tu caja»", () => {
+    const html = renderToStaticMarkup(
+      <VinculoSoloConsulta fondoOrigenId="f-madre" opciones={opciones} motivo="ajena" />,
+    );
+    expect(html).toContain("Encargada de caja");
+    expect(html).toContain(TEXTO_VINCULO_AJENA_SOLO_CONSULTA);
+    expect(html).not.toContain(TEXTO_VINCULO_SOLO_CONSULTA);
+    expect(html).not.toContain("tu caja");
+    expect(html).not.toMatch(/<(select|input|button)\b/);
+    // La propia conserva su texto.
+    const propia = renderToStaticMarkup(
+      <VinculoSoloConsulta fondoOrigenId="f-madre" opciones={opciones} motivo="propia" />,
+    );
+    expect(propia).toContain(TEXTO_VINCULO_SOLO_CONSULTA);
+  });
 });
 
 describe("cableado: la decisión viene del API", () => {
-  it("la action lee `caja_propia_solo_consulta` de la fila del usuario (API previo ⇒ false)", () => {
+  it("la action lee las llaves del API de la fila del usuario, sin decidir nada (API previo ⇒ false)", () => {
     const actions = fuente("../../../../app/admin/users/actions.ts");
-    expect(actions).toContain("solo_consulta: propio.caja_propia_solo_consulta === true,");
+    expect(actions).toContain("caja_propia_solo_consulta?: boolean;");
+    expect(actions).toContain("caja_solo_consulta?: boolean;");
+    // Sin persona ni rol: solo cuenta lo que mandó el API.
+    expect(actions).toContain("motivoSoloConsulta({ meId: null, rol: null, fondo: propio })");
+    expect(actions).toContain("solo_consulta: motivoConsulta != null,");
+    expect(actions).toContain("motivo_consulta: motivoConsulta,");
   });
 
   it("el diálogo decide con esa respuesta y no ofrece «Guardar vínculo» en solo consulta", () => {
     const dialogo = fuente("../caja-vinculo-dialog.tsx");
     expect(dialogo).toContain("const soloConsulta = fondo?.solo_consulta === true;");
     expect(dialogo).toContain(") : soloConsulta ? (");
+    expect(dialogo).toContain("motivo={fondo.motivo_consulta}");
     expect(dialogo).toMatch(/\{!soloConsulta && \(\s*<Button onClick=\{guardar\}/);
     expect(dialogo).toContain('{soloConsulta ? "Cerrar" : "Cancelar"}');
   });
