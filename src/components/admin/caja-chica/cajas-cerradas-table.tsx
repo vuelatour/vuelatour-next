@@ -110,15 +110,18 @@ export function CajasCerradasTable({
             // La celda del botón no debe navegar al detalle.
             noLink: true,
             cellClassName: "text-right whitespace-nowrap",
-            cell: (f: CajaFondo) => (
-              <ReabrirCajaButton
-                fondoId={f.id}
-                persona={f.usuario?.nombre ?? "esta persona"}
-                moneda={f.moneda}
-                montoFondo={f.monto_fondo}
-                usuarioDadoDeBaja={estaDadoDeBaja(f.usuario)}
-              />
-            ),
+            // Reabrir es mover la caja: no se ofrece en la que quien mira solo
+            // consulta (`caja_solo_consulta` del API, 30-dic-2026).
+            cell: (f: CajaFondo) =>
+              f.caja_solo_consulta === true ? null : (
+                <ReabrirCajaButton
+                  fondoId={f.id}
+                  persona={f.usuario?.nombre ?? "esta persona"}
+                  moneda={f.moneda}
+                  montoFondo={f.monto_fondo}
+                  usuarioDadoDeBaja={estaDadoDeBaja(f.usuario)}
+                />
+              ),
           } satisfies DataTableColumn<CajaFondo>,
         ]
       : []),

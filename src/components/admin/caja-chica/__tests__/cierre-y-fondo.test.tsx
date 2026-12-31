@@ -235,6 +235,18 @@ describe("cajas cerradas", () => {
     ).not.toContain(fondoLib.BOTON_REABRIR_CAJA);
   });
 
+  it("reabrir es mover la caja: no se ofrece en la que quien mira solo consulta (lo dice el API)", () => {
+    const usuario = { nombre: "Piloto Ejemplo", email: "p@example.com", rol: "PILOTO", estado: "ACTIVO" };
+    const soloConsulta = caja({ usuario, caja_solo_consulta: true });
+    const laMueve = caja({ usuario, caja_solo_consulta: false });
+    const html = renderToStaticMarkup(<CajasCerradasTable fondos={[soloConsulta]} puedeGestionar />);
+    expect(html).toContain("Piloto Ejemplo");
+    expect(html).not.toContain(fondoLib.BOTON_REABRIR_CAJA);
+    expect(renderToStaticMarkup(<CajasCerradasTable fondos={[laMueve]} puedeGestionar />)).toContain(
+      fondoLib.BOTON_REABRIR_CAJA,
+    );
+  });
+
   it("cerrada con efectivo sin devolver: el saldo queda a la vista; sin bitácora no se inventa fecha", () => {
     const html = renderToStaticMarkup(
       <CajasCerradasTable fondos={[caja({ saldo: 1500, cierre: null })]} puedeGestionar />,

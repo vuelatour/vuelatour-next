@@ -143,7 +143,9 @@ export default async function CajaFondoPage({
   // sus totales»): los controles solo a quien el API se los acepta, y nunca
   // al dueño de una caja que le fondea otra (la mueve quien la fondea).
   // Desde el 30-dic-2026 (API 0.0.165) una caja fondeada por otra la mueven
-  // SOLO quien la fondea y Dirección: el resto de la oficina la consulta.
+  // SOLO quien la fondea y Dirección: el resto de la oficina la consulta. Y
+  // una caja que nadie fondea (la caja madre, una caja suelta), SOLO su dueño
+  // y Dirección (API 0.0.166).
   const quienMira = { meId: me?.id, rol: me?.rol, fondo };
   const motivoConsulta = motivoSoloConsulta(quienMira);
   const controlesDeCaja = muestraControlesDeCaja(quienMira);
@@ -311,8 +313,9 @@ export default async function CajaFondoPage({
         </div>
       )}
 
-      {/* Caja fondeada por otra (la propia, o la de otra persona para quien no
-          la fondea): se ve entera pero no se mueve. */}
+      {/* Caja que quien mira no mueve (la propia fondeada por otra, la de otra
+          persona para quien no la fondea, o la de otra persona que nadie
+          fondea): se ve entera pero no se mueve. */}
       {motivoConsulta && (
         <p
           role="status"

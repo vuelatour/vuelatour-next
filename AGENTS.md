@@ -14967,8 +14967,8 @@ quién fondea a quién: lee lo que el API manda.**
   el 403 llega al toast con el mensaje del API, que nombra a quien sí la
   mueve.
 - Una caja SIN caja que la fondee (la caja madre misma, una caja suelta) no
-  entra en la regla: la sigue moviendo cualquier persona de gestión. Decisión
-  pendiente de Dirección.
+  entraba en ESTA regla. Dirección la cerró el mismo día: ver la sección
+  siguiente.
 - Pruebas: `lib/admin/__tests__/caja-chica-fondo.test.ts` («una caja fondeada
   por otra solo la mueven quien la fondea y Dirección»),
   `caja-chica-madre.test.ts` (reponer y «Cambiar fondo»),
@@ -14977,3 +14977,66 @@ quién fondea a quién: lee lo que el API manda.**
   `users/__tests__/caja-vinculo-solo-consulta.test.tsx`. No se vio en
   navegador ni con sesión real.
 - **Orden de deploy: API 0.0.165 antes que el panel.**
+
+## Caja chica: una caja que nadie fondea solo la mueven su dueño y Dirección (30-dic-2026, API 0.0.166 y 0.0.167)
+
+Decisión de Dirección del 30-dic-2026, al preguntarle por lo que la regla
+anterior dejó fuera: «sí, restringe también la caja madre y las cajas sin
+madre». Una caja sin `fondo_origen_id` (la caja madre, una caja suelta) la
+mueven SOLO su dueño y Dirección; el resto de Administración y Facturación la
+consulta. Con las tres reglas, toda caja tiene UNA persona que la mueve además
+de Dirección. La regla es del API (invariante 159, 403
+`CAJA_AJENA_SOLO_CONSULTA`); **el panel sigue sin decidir quién mueve qué.**
+
+- **Misma llave, otro motivo**: `caja_solo_consulta` viene en `true` también
+  para estas cajas. `motivoSoloConsulta` devuelve ahora
+  `"propia" | "ajena" | "sin_madre" | null`: con la llave en `true`,
+  `fondo_origen_id === null` es `"sin_madre"` y cualquier otro valor es
+  `"ajena"` (sin el campo no se afirma que nadie la fondea). Los controles se
+  esconden por el mismo camino de siempre (`muestraControlesDeCaja`).
+- **Textos del motivo nuevo** (`lib/admin/caja-chica-fondo.ts`):
+  `TEXTO_CAJA_SIN_MADRE_SOLO_CONSULTA` (banda del detalle: dice que la mueven
+  su dueño y Dirección, y que quien la fondea desde su caja la vincula en
+  Usuarios), `TEXTO_MOVIMIENTO_SIN_MADRE_SOLO_CONSULTA` (historial) y
+  `TEXTO_VINCULO_SIN_MADRE_SOLO_CONSULTA` (Usuarios). `nombreCajaMadre(null)`
+  dice «Nadie (caja independiente)» (`TEXTO_SIN_CAJA_MADRE`, la misma frase
+  de la opción del selector), ya no «otra caja».
+- **Usuarios → «Caja chica: fondear desde…» lo decide `planVinculoCaja`**
+  (puro, mismo archivo) con lo que el API mandó por caja. La action agrega a
+  cada opción `laMueve` (`caja_solo_consulta` en false; ausente con un API
+  previo) y `tieneMadre`. Tres modos:
+  - `consulta`: la caja no la mueve quien mira y no tiene de dónde colgarla.
+    Bloque `VinculoSoloConsulta`, sin selector ni «Guardar vínculo».
+  - `colgar`: la caja es de otra persona, nadie la fondea y quien mira tiene
+    SU caja (la que mueve y nadie fondea). Se explica con
+    `TEXTO_VINCULO_COLGAR` y el selector ofrece solo «Nadie» y esa caja. Es
+    la única salida que da el API a quien no es dueño ni Dirección («colgarla
+    de tu caja»): la action manda SOLO `fondo_origen_id` y, si acaso,
+    `retroactivo`; con cualquier otro campo el API responde 403. Al guardar,
+    quien la colgó la mueve por la regla de la caja fondeada.
+  - `editar`: quien mira mueve la caja. El selector ofrece solo cajas que
+    también mueve (más la caja madre actual, para que diga la verdad): desde
+    el API 0.0.167 un vínculo nuevo hacia una caja que no mueves responde 403
+    `CAJA_DESTINO_SOLO_CONSULTA` (colgar una caja de otra le cambia las
+    cuentas a esa otra).
+- **No se ofrecen como destino las cajas que quien mira fondea** al colgar una
+  caja suelta ajena: quedaría fondeada por otra persona y dejaría de moverla
+  quien la colgó. Decisión mía, por confirmar.
+- **«Abrir fondo» no cambió**: cualquier persona de gestión abre una caja
+  nueva (el API tampoco lo restringe; queda preguntado a Dirección). Recién
+  abierta y sin vínculo, la mueven su dueño y Dirección, o quien la cuelgue de
+  su caja.
+- **«Reabrir caja» en la lista de cajas cerradas** (`cajas-cerradas-table.tsx`)
+  ya no se pinta en la fila cuya caja quien mira solo consulta
+  (`caja_solo_consulta === true`): reabrir es mover la caja. Vale para los
+  tres motivos; con un API previo (sin la llave) el botón sale como antes.
+- **Panel previo con el API nuevo**: los controles se esconden igual (misma
+  llave), pero la banda dice «la fondea otra caja» también en la caja madre y
+  Usuarios no ofrece colgarla.
+- Pruebas: `lib/admin/__tests__/caja-chica-fondo.test.ts` («una caja que
+  nadie fondea…» y «Usuarios → «Caja chica: fondear desde…»…», con los siete
+  casos de `planVinculoCaja`) y
+  `users/__tests__/caja-vinculo-solo-consulta.test.tsx` (bloque del motivo
+  nuevo y cableado del diálogo y de la action). No se vio en navegador ni con
+  sesión real.
+- **Orden de deploy: API 0.0.167 antes que el panel.**

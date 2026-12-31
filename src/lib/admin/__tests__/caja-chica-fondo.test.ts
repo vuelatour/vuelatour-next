@@ -20,12 +20,17 @@ import {
   OPCION_SI_DEVOLVIO,
   TEXTO_CAJA_AJENA_SOLO_CONSULTA,
   TEXTO_CAJA_PROPIA_SOLO_CONSULTA,
+  TEXTO_CAJA_SIN_MADRE_SOLO_CONSULTA,
   TEXTO_MADRE_SIN_NOMBRE,
   TEXTO_MENU_CORREGIR,
   TEXTO_MENU_CORREGIR_DE_FONDO,
   TEXTO_MOVIMIENTO_AJENA_SOLO_CONSULTA,
+  TEXTO_MOVIMIENTO_SIN_MADRE_SOLO_CONSULTA,
   TEXTO_MOVIMIENTO_SOLO_CONSULTA,
+  TEXTO_SIN_CAJA_MADRE,
   TEXTO_VINCULO_AJENA_SOLO_CONSULTA,
+  TEXTO_VINCULO_COLGAR,
+  TEXTO_VINCULO_SIN_MADRE_SOLO_CONSULTA,
   TEXTO_VINCULO_SOLO_CONSULTA,
   avisoCajaAbiertaAlDarDeBaja,
   cajaAbiertaDe,
@@ -50,6 +55,7 @@ import {
   mostrarVerCerradas,
   opcionSiEntrega,
   planCambioMonto,
+  planVinculoCaja,
   preguntaEfectivo,
   preguntaEfectivoAplica,
   preguntaEntrega,
@@ -281,6 +287,132 @@ describe("una caja fondeada por otra solo la mueven quien la fondea y Dirección
   });
 });
 
+describe("una caja que nadie fondea solo la mueven su dueño y Dirección (API 0.0.166): misma llave, otro motivo", () => {
+  const YO = "u-oficina";
+  const suelta = { usuario_id: "u-madre", fondo_origen_id: null };
+
+  it("la caja de otra persona sin caja que la fondee: «sin_madre», sin controles", () => {
+    const fila = { ...suelta, caja_propia_solo_consulta: false, caja_solo_consulta: true };
+    for (const rol of ["ADMIN", "FACTURACION"]) {
+      const quien = { meId: YO, rol, fondo: fila };
+      expect(esCajaPropiaSoloConsulta(quien)).toBe(false);
+      expect(motivoSoloConsulta(quien)).toBe("sin_madre");
+      expect(esCajaSoloConsulta(quien)).toBe(true);
+      expect(muestraControlesDeCaja(quien)).toBe(false);
+    }
+    // Sin saber quién mira (`/me` caído) basta la respuesta del API.
+    expect(motivoSoloConsulta({ meId: null, rol: null, fondo: fila })).toBe("sin_madre");
+  });
+
+  it("su dueño y Dirección reciben false: la mueven como siempre", () => {
+    const fila = { ...suelta, caja_propia_solo_consulta: false, caja_solo_consulta: false };
+    for (const quien of [
+      { meId: "u-madre", rol: "ADMIN", fondo: fila },
+      { meId: YO, rol: "DIRECCION", fondo: fila },
+    ]) {
+      expect(motivoSoloConsulta(quien)).toBeNull();
+      expect(muestraControlesDeCaja(quien)).toBe(true);
+    }
+  });
+
+  it("el motivo sale de `fondo_origen_id`: con vínculo es «ajena»; sin el campo no se afirma que nadie la fondea", () => {
+    const base = { usuario_id: "u-otro", caja_propia_solo_consulta: false, caja_solo_consulta: true };
+    expect(motivoSoloConsulta({ meId: YO, rol: "ADMIN", fondo: { ...base, fondo_origen_id: "f-madre" } })).toBe("ajena");
+    expect(motivoSoloConsulta({ meId: YO, rol: "ADMIN", fondo: base })).toBe("ajena");
+    expect(motivoSoloConsulta({ meId: YO, rol: "ADMIN", fondo: { ...base, fondo_origen_id: null } })).toBe("sin_madre");
+  });
+
+  it("API previo (la llave en false o ausente): la caja madre se sigue ofreciendo como antes", () => {
+    for (const fondo of [suelta, { ...suelta, caja_solo_consulta: false }, { ...suelta, caja_solo_consulta: null }]) {
+      const quien = { meId: YO, rol: "ADMIN", fondo };
+      expect(motivoSoloConsulta(quien)).toBeNull();
+      expect(muestraControlesDeCaja(quien)).toBe(true);
+    }
+  });
+
+  it("los textos dicen quién la mueve y cómo se llega a moverla, sin «tu caja» donde no toca", () => {
+    expect(TEXTO_CAJA_SIN_MADRE_SOLO_CONSULTA).toBe(
+      "Esta caja es de otra persona y ninguna caja la fondea: aquí solo la consultas. La mueven su dueño y Dirección. Si se fondea desde tu caja, vincúlala en Usuarios (menú ⋯ → «Caja chica: fondear desde…») y la moverás tú.",
+    );
+    expect(textoCajaSoloConsulta("sin_madre")).toBe(TEXTO_CAJA_SIN_MADRE_SOLO_CONSULTA);
+    expect(TEXTO_MOVIMIENTO_SIN_MADRE_SOLO_CONSULTA).toBe(
+      "Este movimiento lo corrigen el dueño de esta caja y Dirección.",
+    );
+    expect(textoMovimientoSoloConsulta("sin_madre")).toBe(TEXTO_MOVIMIENTO_SIN_MADRE_SOLO_CONSULTA);
+    expect(TEXTO_VINCULO_SIN_MADRE_SOLO_CONSULTA).toBe(
+      "A esta caja no la fondea ninguna otra. Para fondearla desde una caja, el vínculo lo pone quien mueve esa caja, o Dirección.",
+    );
+    expect(textoVinculoSoloConsulta("sin_madre")).toBe(TEXTO_VINCULO_SIN_MADRE_SOLO_CONSULTA);
+    expect(TEXTO_VINCULO_COLGAR).toBe(
+      "A esta caja no la fondea ninguna otra: hoy solo la mueven su dueño y Dirección. Si la fondeas desde tu caja, elígela aquí: al guardar, la mueves tú.",
+    );
+    // Los otros dos motivos conservan los suyos.
+    expect(textoCajaSoloConsulta("ajena")).toBe(TEXTO_CAJA_AJENA_SOLO_CONSULTA);
+    expect(textoCajaSoloConsulta("propia")).toBe(TEXTO_CAJA_PROPIA_SOLO_CONSULTA);
+  });
+});
+
+describe("Usuarios → «Caja chica: fondear desde…»: solo se ofrece un vínculo que el API va a aceptar (`planVinculoCaja`)", () => {
+  // Lo que ve quien tiene la caja madre: mueve la suya y las que fondea.
+  const MI_CAJA = { fondoId: "f-madre", nombre: "Encargada de caja", moneda: "MXN", laMueve: true, tieneMadre: false };
+  const LA_QUE_FONDEO = { fondoId: "f-oficina", nombre: "Persona de oficina", moneda: "MXN", laMueve: true, tieneMadre: true };
+  const SUELTA_AJENA = { fondoId: "f-piloto", nombre: "Piloto Ejemplo", moneda: "MXN", laMueve: false, tieneMadre: false };
+  const FONDEADA_AJENA = { fondoId: "f-otra", nombre: "Otra persona", moneda: "MXN", laMueve: false, tieneMadre: true };
+  const MI_CAJA_USD = { fondoId: "f-usd", nombre: "Encargada de caja", moneda: "USD", laMueve: true, tieneMadre: false };
+  const todas = [MI_CAJA, LA_QUE_FONDEO, SUELTA_AJENA, FONDEADA_AJENA, MI_CAJA_USD];
+  const ids = (p: { opciones: { fondoId: string }[] }) => p.opciones.map((o) => o.fondoId);
+
+  it("la caja suelta de otra persona: quien tiene su caja la cuelga de la SUYA, y solo de esa", () => {
+    const plan = planVinculoCaja({ moneda: "MXN", fondo_origen_id: null, motivo_consulta: "sin_madre" }, todas);
+    expect(plan.modo).toBe("colgar");
+    // Ni las cajas que fondea (dejaría de moverla) ni otra moneda.
+    expect(ids(plan)).toEqual(["f-madre"]);
+  });
+
+  it("la caja suelta de otra persona, para quien no tiene una caja suya que mover: solo consulta", () => {
+    const sinCaja = todas.map((o) => ({ ...o, laMueve: false }));
+    for (const opciones of [sinCaja, [LA_QUE_FONDEO, SUELTA_AJENA], [MI_CAJA_USD], []]) {
+      expect(planVinculoCaja({ moneda: "MXN", fondo_origen_id: null, motivo_consulta: "sin_madre" }, opciones)).toEqual({
+        modo: "consulta",
+        opciones: [],
+      });
+    }
+  });
+
+  it("una caja fondeada que no mueve (la suya o la de otra persona): solo consulta, haya lo que haya", () => {
+    for (const motivo_consulta of ["propia", "ajena"] as const) {
+      expect(planVinculoCaja({ moneda: "MXN", fondo_origen_id: "f-otra", motivo_consulta }, todas)).toEqual({
+        modo: "consulta",
+        opciones: [],
+      });
+    }
+  });
+
+  it("una caja que mueve: solo hacia cajas que también mueve y de su moneda", () => {
+    const plan = planVinculoCaja({ moneda: "MXN", fondo_origen_id: "f-madre", motivo_consulta: null }, todas);
+    expect(plan.modo).toBe("editar");
+    expect(ids(plan)).toEqual(["f-madre", "f-oficina"]);
+  });
+
+  it("la caja madre actual se conserva en la lista aunque quien mira no la mueva (el selector dice la verdad)", () => {
+    const plan = planVinculoCaja({ moneda: "MXN", fondo_origen_id: "f-otra", motivo_consulta: null }, todas);
+    expect(ids(plan)).toEqual(["f-madre", "f-oficina", "f-otra"]);
+  });
+
+  it("Dirección mueve todas: se le ofrecen todas las de la moneda", () => {
+    const paraDireccion = todas.map((o) => ({ ...o, laMueve: true }));
+    const plan = planVinculoCaja({ moneda: "MXN", fondo_origen_id: null, motivo_consulta: null }, paraDireccion);
+    expect(ids(plan)).toEqual(["f-madre", "f-oficina", "f-piloto", "f-otra"]);
+  });
+
+  it("API previo (sin `laMueve`): todas las de la moneda, como antes", () => {
+    const previo = todas.map(({ fondoId, nombre, moneda }) => ({ fondoId, nombre, moneda }));
+    const plan = planVinculoCaja({ moneda: "MXN", fondo_origen_id: null, motivo_consulta: null }, previo);
+    expect(plan.modo).toBe("editar");
+    expect(ids(plan)).toEqual(["f-madre", "f-oficina", "f-piloto", "f-otra"]);
+  });
+});
+
 describe("Usuarios: el vínculo de la caja propia fondeada por otra solo se consulta", () => {
   const opciones = [
     { fondoId: "f-madre", nombre: "Encargada de caja" },
@@ -293,7 +425,10 @@ describe("Usuarios: el vínculo de la caja propia fondeada por otra solo se cons
 
   it("si la caja madre no está entre las leídas no se inventa un nombre", () => {
     expect(nombreCajaMadre("f-no-esta", opciones)).toBe(TEXTO_MADRE_SIN_NOMBRE);
-    expect(nombreCajaMadre(null, opciones)).toBe(TEXTO_MADRE_SIN_NOMBRE);
+    expect(nombreCajaMadre(undefined, opciones)).toBe(TEXTO_MADRE_SIN_NOMBRE);
+    // Sin vínculo (null explícito del API) no hay «otra caja»: nadie la fondea.
+    expect(nombreCajaMadre(null, opciones)).toBe(TEXTO_SIN_CAJA_MADRE);
+    expect(TEXTO_SIN_CAJA_MADRE).toBe("Nadie (caja independiente)");
     expect(nombreCajaMadre("f-x", [{ fondoId: "f-x", nombre: "—" }])).toBe(TEXTO_MADRE_SIN_NOMBRE);
     expect(nombreCajaMadre("f-x", [{ fondoId: "f-x", nombre: "  " }])).toBe(TEXTO_MADRE_SIN_NOMBRE);
     expect(TEXTO_MADRE_SIN_NOMBRE).toBe("otra caja");

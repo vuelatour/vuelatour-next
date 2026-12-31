@@ -54,8 +54,11 @@ export interface CajaFondo {
    * ADITIVO (30-dic-2026, API 0.0.165, invariante 158 del API): ¿quien
    * pregunta NO mueve esta caja? Su caja propia fondeada por otra, o una
    * caja que fondea otra persona (la mueven quien la fondea y Dirección; al
-   * resto el API le responde 403 `CAJA_FONDEADA_SOLO_CONSULTA`). Ausente =
-   * API previo o lectura caída.
+   * resto el API le responde 403 `CAJA_FONDEADA_SOLO_CONSULTA`). Desde el API
+   * 0.0.166 (invariante 159) también una caja que NADIE fondea y es de otra
+   * persona (la mueven su dueño y Dirección; 403 `CAJA_AJENA_SOLO_CONSULTA`):
+   * se distingue porque `fondo_origen_id` viene en null. Ausente = API previo
+   * o lectura caída.
    */
   caja_solo_consulta?: boolean;
 }

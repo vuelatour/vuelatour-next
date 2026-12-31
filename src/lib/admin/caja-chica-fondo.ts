@@ -92,8 +92,13 @@ export function esCajaPropiaSoloConsulta(o: {
   return o.fondo.usuario_id === o.meId && o.fondo.fondo_origen_id != null;
 }
 
-/** Por qué quien mira solo consulta la caja: es la suya, o es de otra persona. */
-export type MotivoSoloConsulta = "propia" | "ajena";
+/**
+ * Por qué quien mira solo consulta la caja: es la suya y la fondea otra
+ * (`propia`), es de otra persona y la fondea una caja que no es la de quien
+ * mira (`ajena`), o es de otra persona y no la fondea ninguna caja: la caja
+ * madre, una caja suelta (`sin_madre`).
+ */
+export type MotivoSoloConsulta = "propia" | "ajena" | "sin_madre";
 
 /**
  * UNA CAJA FONDEADA POR OTRA SOLO LA MUEVEN QUIEN LA FONDEA Y DIRECCIÓN
@@ -105,6 +110,14 @@ export type MotivoSoloConsulta = "propia" | "ajena";
  * Aquí solo se LEE: el panel no sabe quién es el dueño de la caja madre.
  * Sin la llave (API previo) queda la regla de la caja propia.
  *
+ * UNA CAJA QUE NADIE FONDEA SOLO LA MUEVEN SU DUEÑO Y DIRECCIÓN (30-dic-2026,
+ * decisión de Dirección: «si, restringe también la caja madre y las cajas
+ * sin madre»; API 0.0.166, invariante 159 del API, 403
+ * `CAJA_AJENA_SOLO_CONSULTA`). Es la MISMA llave `caja_solo_consulta`; el
+ * motivo se distingue con `fondo_origen_id`: con vínculo la fondea otra
+ * caja (`ajena`), con `null` no la fondea ninguna (`sin_madre`). Sin el campo
+ * (no debería pasar: el API lo manda siempre) queda el texto de la fondeada.
+ *
  * Devuelve el motivo para elegir el texto, o null si la mueve.
  */
 export function motivoSoloConsulta(o: {
@@ -113,7 +126,8 @@ export function motivoSoloConsulta(o: {
   fondo: FondoParaSoloConsulta;
 }): MotivoSoloConsulta | null {
   if (esCajaPropiaSoloConsulta(o)) return "propia";
-  return o.fondo.caja_solo_consulta === true ? "ajena" : null;
+  if (o.fondo.caja_solo_consulta !== true) return null;
+  return o.fondo.fondo_origen_id === null ? "sin_madre" : "ajena";
 }
 
 /** ¿Quien mira solo consulta esta caja (suya o de otra persona)? */
@@ -155,21 +169,37 @@ export const TEXTO_MOVIMIENTO_AJENA_SOLO_CONSULTA =
   "Este movimiento lo corrigen quien fondea esta caja y Dirección.";
 export const TEXTO_VINCULO_AJENA_SOLO_CONSULTA =
   "A esta caja la fondea otra: aquí solo ves de dónde se fondea. El vínculo lo cambian quien la fondea y Dirección.";
+/** La caja de OTRA persona que ninguna caja fondea (la caja madre, una caja suelta). */
+export const TEXTO_CAJA_SIN_MADRE_SOLO_CONSULTA =
+  "Esta caja es de otra persona y ninguna caja la fondea: aquí solo la consultas. La mueven su dueño y Dirección. Si se fondea desde tu caja, vincúlala en Usuarios (menú ⋯ → «Caja chica: fondear desde…») y la moverás tú.";
+export const TEXTO_MOVIMIENTO_SIN_MADRE_SOLO_CONSULTA =
+  "Este movimiento lo corrigen el dueño de esta caja y Dirección.";
+/** Usuarios → vínculo de una caja suelta ajena, para quien no tiene una caja de la cual colgarla. */
+export const TEXTO_VINCULO_SIN_MADRE_SOLO_CONSULTA =
+  "A esta caja no la fondea ninguna otra. Para fondearla desde una caja, el vínculo lo pone quien mueve esa caja, o Dirección.";
+/** Usuarios → vínculo de una caja suelta ajena, para quien SÍ tiene su caja: puede colgarla de la suya. */
+export const TEXTO_VINCULO_COLGAR =
+  "A esta caja no la fondea ninguna otra: hoy solo la mueven su dueño y Dirección. Si la fondeas desde tu caja, elígela aquí: al guardar, la mueves tú.";
 
 /** Banda de la caja en solo consulta, según de quién es. */
 export function textoCajaSoloConsulta(motivo: MotivoSoloConsulta): string {
-  return motivo === "propia" ? TEXTO_CAJA_PROPIA_SOLO_CONSULTA : TEXTO_CAJA_AJENA_SOLO_CONSULTA;
+  if (motivo === "propia") return TEXTO_CAJA_PROPIA_SOLO_CONSULTA;
+  return motivo === "sin_madre" ? TEXTO_CAJA_SIN_MADRE_SOLO_CONSULTA : TEXTO_CAJA_AJENA_SOLO_CONSULTA;
 }
 /** Texto (lector de pantalla) del movimiento sin menú, según de quién es la caja. */
 export function textoMovimientoSoloConsulta(motivo: MotivoSoloConsulta | null | undefined): string {
+  if (motivo === "sin_madre") return TEXTO_MOVIMIENTO_SIN_MADRE_SOLO_CONSULTA;
   return motivo === "ajena" ? TEXTO_MOVIMIENTO_AJENA_SOLO_CONSULTA : TEXTO_MOVIMIENTO_SOLO_CONSULTA;
 }
 /** Usuarios → vínculo en solo consulta, según de quién es la caja. */
 export function textoVinculoSoloConsulta(motivo: MotivoSoloConsulta | null | undefined): string {
+  if (motivo === "sin_madre") return TEXTO_VINCULO_SIN_MADRE_SOLO_CONSULTA;
   return motivo === "ajena" ? TEXTO_VINCULO_AJENA_SOLO_CONSULTA : TEXTO_VINCULO_SOLO_CONSULTA;
 }
 export const ETIQUETA_SE_FONDEA_DESDE = "Se fondea desde";
 export const TEXTO_MADRE_SIN_NOMBRE = "otra caja";
+/** Sin caja madre: la opción del selector y lo que se lee en solo consulta. */
+export const TEXTO_SIN_CAJA_MADRE = "Nadie (caja independiente)";
 
 /**
  * Nombre de la caja madre para el diálogo del vínculo en solo consulta: el de
@@ -180,9 +210,79 @@ export function nombreCajaMadre(
   fondoOrigenId: string | null | undefined,
   opciones: ReadonlyArray<{ fondoId: string; nombre: string }>,
 ): string {
+  if (fondoOrigenId === null) return TEXTO_SIN_CAJA_MADRE;
   const madre = fondoOrigenId ? opciones.find((o) => o.fondoId === fondoOrigenId) : null;
   const nombre = madre?.nombre?.trim();
   return nombre && nombre !== "—" ? nombre : TEXTO_MADRE_SIN_NOMBRE;
+}
+
+/** Una caja abierta que puede ser caja madre, como la lee Usuarios. */
+export interface OpcionCajaMadre {
+  fondoId: string;
+  nombre: string;
+  moneda: string;
+  /**
+   * ¿Quien pregunta MUEVE esta caja? (`caja_solo_consulta` del API en false).
+   * Ausente = API previo: no se sabe y se ofrece como hasta entonces.
+   */
+  laMueve?: boolean;
+  /** ¿La fondea otra caja? Una caja que mueves y nadie fondea es TU caja. */
+  tieneMadre?: boolean;
+}
+
+/**
+ * Qué se pinta en Usuarios → «Caja chica: fondear desde…»:
+ *  · `editar`: quien pregunta mueve la caja; elige de dónde se fondea;
+ *  · `colgar`: la caja es de otra persona y nadie la fondea; quien pregunta
+ *    puede colgarla de SU caja (y nada más);
+ *  · `consulta`: solo se dice de dónde se fondea.
+ */
+export type ModoVinculo = "editar" | "colgar" | "consulta";
+
+export interface PlanVinculoCaja {
+  modo: ModoVinculo;
+  /** Cajas que se ofrecen como caja madre (vacío en `consulta`). */
+  opciones: OpcionCajaMadre[];
+}
+
+/**
+ * EL VÍNCULO SOLO SE OFRECE HACIA UNA CAJA QUE QUIEN PREGUNTA MUEVE
+ * (30-dic-2026, API 0.0.166/0.0.167, invariante 159 del API). El API responde
+ * 403 `CAJA_DESTINO_SOLO_CONSULTA` si la caja destino no la mueve quien
+ * guarda (colgar una caja de otra le cambia las cuentas a esa otra), así que
+ * aquí no se ofrece un guardado que no va a pasar. Todo sale de lo que el
+ * API mandó por caja (`laMueve`); aquí no se decide quién mueve qué.
+ *  · Solo cajas de la MISMA moneda (el saldo es por moneda).
+ *  · Caja en solo consulta por estar fondeada (`propia`, `ajena`): consulta.
+ *  · Caja suelta de otra persona (`sin_madre`): se puede «colgar» solo de
+ *    la caja de quien pregunta (la que mueve y nadie fondea); si no tiene,
+ *    consulta.
+ *  · Caja que quien pregunta mueve: las cajas que mueve, más la caja madre
+ *    actual aunque no la mueva (para que el selector diga la verdad).
+ * Con un API previo (sin `laMueve`) quedan todas las de la moneda, como antes.
+ */
+export function planVinculoCaja(
+  fondo: {
+    moneda: string;
+    fondo_origen_id: string | null;
+    motivo_consulta: MotivoSoloConsulta | null;
+  },
+  opciones: ReadonlyArray<OpcionCajaMadre>,
+): PlanVinculoCaja {
+  if (fondo.motivo_consulta === "propia" || fondo.motivo_consulta === "ajena") {
+    return { modo: "consulta", opciones: [] };
+  }
+  const deLaMoneda = opciones.filter((o) => o.moneda === fondo.moneda);
+  if (fondo.motivo_consulta === "sin_madre") {
+    const suyas = deLaMoneda.filter((o) => o.laMueve === true && o.tieneMadre === false);
+    return suyas.length > 0 ? { modo: "colgar", opciones: suyas } : { modo: "consulta", opciones: [] };
+  }
+  return {
+    modo: "editar",
+    opciones: deLaMoneda.filter(
+      (o) => o.laMueve !== false || o.fondoId === fondo.fondo_origen_id,
+    ),
+  };
 }
 
 // =============================================================================

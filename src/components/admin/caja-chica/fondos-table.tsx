@@ -27,9 +27,9 @@ export function FondosTable({
   puedeGestionar?: boolean;
   /** Quién mira (28-dic-2026): el menú ⋯ no sale a quien no mueve esa caja
    *  (`muestraControlesDeCaja`: su propia caja fondeada por otra, la caja
-   *  fondeada de alguien más cuando no es quien la fondea ni Dirección
-   *  (30-dic-2026, lo dice el API), o un rol sin gestión). Sin rol se
-   *  ofrece, como hasta hoy. */
+   *  fondeada de alguien más cuando no es quien la fondea ni Dirección, la
+   *  caja de otra persona que nadie fondea (30-dic-2026, lo dice el API), o
+   *  un rol sin gestión). Sin rol se ofrece, como hasta hoy. */
   meId?: string | null;
   rol?: string | null;
 }) {

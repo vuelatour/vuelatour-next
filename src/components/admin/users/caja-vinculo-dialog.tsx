@@ -20,7 +20,10 @@ import {
 } from "@/app/admin/users/actions";
 import {
   ETIQUETA_SE_FONDEA_DESDE,
+  TEXTO_SIN_CAJA_MADRE,
+  TEXTO_VINCULO_COLGAR,
   nombreCajaMadre,
+  planVinculoCaja,
   textoVinculoSoloConsulta,
   type MotivoSoloConsulta,
 } from "@/lib/admin/caja-chica-fondo";
@@ -29,11 +32,13 @@ import type { User } from "@/types/users";
 const SIN_VINCULO = "__ninguna__";
 
 /**
- * Una caja fondeada por otra que quien mira NO mueve, vista desde Usuarios:
- * la suya (28-dic-2026, API 0.0.164) o la de otra persona cuando no es quien
- * la fondea ni Dirección (30-dic-2026, API 0.0.165). Se dice de dónde se
- * fondea y quién cambia el vínculo, sin selector ni botón de guardar (el API
- * respondería 403).
+ * Una caja que quien mira NO mueve, vista desde Usuarios: la suya fondeada
+ * por otra (28-dic-2026, API 0.0.164), la de otra persona cuando no es quien
+ * la fondea ni Dirección (30-dic-2026, API 0.0.165), o la de otra persona
+ * que ninguna caja fondea cuando quien mira no tiene una caja de la cual
+ * colgarla (30-dic-2026, API 0.0.166). Se dice de dónde se fondea y quién
+ * cambia el vínculo, sin selector ni botón de guardar (el API respondería
+ * 403).
  */
 export function VinculoSoloConsulta({
   fondoOrigenId,
@@ -108,15 +113,20 @@ export function CajaVinculoDialog({
   };
 
   const fondo = info?.fondo ?? null;
-  // Caja fondeada por otra que quien mira no mueve (la suya, 28-dic-2026; o
-  // la de otra persona si no es quien la fondea ni Dirección, 30-dic-2026):
-  // solo se consulta. Lo decide el API (`solo_consulta`): aquí no se ofrece
-  // un guardado que respondería 403.
-  const soloConsulta = fondo?.solo_consulta === true;
-  // Solo cajas de la MISMA moneda pueden ser madre (el saldo es por moneda).
-  const opciones = (info?.opciones ?? []).filter(
-    (o) => !fondo || o.moneda === fondo.moneda,
-  );
+  // Qué se ofrece lo decide `planVinculoCaja` con lo que mandó el API:
+  //  · `consulta`: una caja que quien mira no mueve (la suya fondeada por
+  //    otra, 28-dic-2026; la de otra persona si no es quien la fondea ni
+  //    Dirección, 30-dic-2026; o la que nadie fondea y es de otra persona,
+  //    cuando quien mira no tiene caja de la cual colgarla). Aquí no se
+  //    ofrece un guardado que respondería 403.
+  //  · `colgar`: la que nadie fondea y es de otra persona; quien mira puede
+  //    colgarla de SU caja (API 0.0.166) y nada más.
+  //  · `editar`: la mueve; solo hacia cajas que también mueve (API 0.0.167)
+  //    y de la MISMA moneda (el saldo es por moneda).
+  const plan = fondo ? planVinculoCaja(fondo, info?.opciones ?? []) : null;
+  const soloConsulta = plan?.modo === "consulta";
+  const colgando = plan?.modo === "colgar";
+  const opciones = plan?.opciones ?? [];
   const cambio = fondo != null && seleccion !== (fondo.fondo_origen_id ?? SIN_VINCULO);
   const vinculando = seleccion !== SIN_VINCULO;
   // Re-ejecutar el retroactivo SIN cambiar de madre es válido (es
@@ -173,10 +183,19 @@ export function CajaVinculoDialog({
           />
         ) : (
           <div className="space-y-4">
-            <Field label="Se fondea desde">
+            {colgando && (
+              <p
+                role="status"
+                data-vinculo-colgar=""
+                className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+              >
+                {TEXTO_VINCULO_COLGAR}
+              </p>
+            )}
+            <Field label={ETIQUETA_SE_FONDEA_DESDE}>
               <SearchableSelect
                 options={[
-                  { value: SIN_VINCULO, label: "Nadie (caja independiente)" },
+                  { value: SIN_VINCULO, label: TEXTO_SIN_CAJA_MADRE },
                   ...opciones.map((o) => ({
                     value: o.fondoId,
                     label: `${o.nombre} · ${o.moneda}`,
